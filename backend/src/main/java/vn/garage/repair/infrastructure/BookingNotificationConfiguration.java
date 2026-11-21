@@ -32,14 +32,14 @@ public class BookingNotificationConfiguration {
         return new ChannelSettings(enabled("garage.notifications.sms.enabled"),
                 value("garage.notifications.esms.api-key"), value("garage.notifications.esms.secret-key"),
                 value("garage.notifications.sms.brandname"), value("garage.notifications.sms.content"),
-                null, null, sandbox());
+                null, null, value("garage.notifications.garage-name"), sandbox());
     }
 
     public ChannelSettings zalo() {
         return new ChannelSettings(enabled("garage.notifications.zalo.enabled"),
                 value("garage.notifications.esms.api-key"), value("garage.notifications.esms.secret-key"),
                 null, null, value("garage.notifications.zalo.oaid"),
-                value("garage.notifications.zalo.template-id"), sandbox());
+                value("garage.notifications.zalo.template-id"), value("garage.notifications.garage-name"), sandbox());
     }
 
     private boolean sandbox() {
@@ -55,11 +55,16 @@ public class BookingNotificationConfiguration {
     }
 
     public record ChannelSettings(boolean enabled, String apiKey, String secretKey, String brandname,
-                                  String smsContent, String oaId, String templateId, boolean sandbox) {
+                                  String smsContent, String oaId, String templateId, String garageName,
+                                  boolean sandbox) {
         public boolean available() {
             if (!enabled || apiKey.isBlank() || secretKey.isBlank()) return false;
-            return brandname != null && !brandname.isBlank() && smsContent != null && !smsContent.isBlank()
-                    || oaId != null && !oaId.isBlank() && templateId != null && !templateId.isBlank();
+            boolean smsConfigured = brandname != null && !brandname.isBlank() && smsContent != null
+                    && smsContent.contains("{garageName}") && smsContent.contains("{bookingCode}")
+                    && smsContent.contains("{appointmentTime}") && !garageName.isBlank();
+            boolean zaloConfigured = oaId != null && !oaId.isBlank() && templateId != null
+                    && !templateId.isBlank();
+            return smsConfigured || zaloConfigured;
         }
     }
 }

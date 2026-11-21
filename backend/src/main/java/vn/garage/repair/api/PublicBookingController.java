@@ -85,7 +85,7 @@ public class PublicBookingController {
                                     @jakarta.validation.constraints.NotNull @Valid VehicleBody vehicle,
                                     @NotEmpty @Size(max = 50) List<@NotBlank String> serviceIds,
                                     @NotBlank String slotId, @Size(max = 1000) String note,
-                                    @Size(max = 10) String notificationChannel) { }
+                                    String notificationChannel) { }
     public record BookingNotificationChannels(List<BookingNotificationChannel> channels) { }
     public record LookupBody(String phone, String bookingCode,
                              @jakarta.validation.constraints.Min(0) Integer page,

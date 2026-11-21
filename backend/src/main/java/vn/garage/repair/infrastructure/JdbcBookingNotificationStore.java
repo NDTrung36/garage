@@ -56,11 +56,10 @@ public class JdbcBookingNotificationStore implements BookingNotificationStore {
             long bookingId = candidates.getFirst();
 
             var bookingRows = db.query("""
-                    SELECT id,status,source,version,code,contact_name_snapshot,contact_phone_snapshot
+                    SELECT id,status,source,version,code,contact_phone_snapshot
                     FROM dbo.bookings WITH (UPDLOCK,HOLDLOCK,INDEX(PK_bookings)) WHERE id=?
                     """, (rs, row) -> new BookingRow(rs.getString("status"), rs.getString("source"),
-                    rs.getLong("version"), rs.getString("code"), rs.getString("contact_name_snapshot"),
-                    rs.getString("contact_phone_snapshot")), bookingId);
+                    rs.getLong("version"), rs.getString("code"), rs.getString("contact_phone_snapshot")), bookingId);
             var notificationRows = db.query("""
                     SELECT request_id,channel,booking_version,slot_starts_at,status,attempt_count,
                            lease_until,lease_token,next_attempt_at,expires_at
@@ -105,8 +104,8 @@ public class JdbcBookingNotificationStore implements BookingNotificationStore {
                     """, token, leaseUntil, now, bookingId, notification.status(), notification.attemptCount());
             if (updated == 1) {
                 return Optional.of(new Notification(bookingId, notification.requestId(), notification.channel(),
-                        notification.attemptCount() + 1, token, booking.code(), booking.contactName(),
-                        booking.phone(), notification.slotStartsAt()));
+                        notification.attemptCount() + 1, token, booking.code(), booking.phone(),
+                        notification.slotStartsAt(), notification.expiresAt()));
             }
         }
         return Optional.empty();
@@ -176,18 +175,7 @@ public class JdbcBookingNotificationStore implements BookingNotificationStore {
         return size == 0 ? "'__NONE__'" : String.join(",", java.util.Collections.nCopies(size, "?"));
     }
 
-    private static Object[] channelArguments(Set<BookingNotificationChannel> enabled, OffsetDateTime now) {
-        var values = new java.util.ArrayList<Object>();
-        values.add(now);
-        values.add(now);
-        values.add(now);
-        enabled.forEach(channel -> values.add(channel.name()));
-        values.add(now);
-        return values.toArray();
-    }
-
-    private record BookingRow(String status, String source, long version, String code,
-                              String contactName, String phone) { }
+    private record BookingRow(String status, String source, long version, String code, String phone) { }
     private record NotificationRow(UUID requestId, BookingNotificationChannel channel, long bookingVersion,
                                    OffsetDateTime slotStartsAt, String status, int attemptCount,
                                    OffsetDateTime leaseUntil, UUID leaseToken, OffsetDateTime nextAttemptAt,

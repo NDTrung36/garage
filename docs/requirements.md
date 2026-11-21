@@ -16,7 +16,7 @@ Ba nguyên tắc bắt buộc:
 
 | Trong MVP | Ngoài MVP |
 |---|---|
-| Đặt lịch theo slot, tra cứu công khai | Tài khoản khách, OTP, nhắc lịch SMS/Zalo |
+| Đặt lịch theo slot, tra cứu công khai, khách chọn tin xác nhận SMS/Zalo | Tài khoản khách, OTP, tin nhắc trước giờ hẹn |
 | Tiếp nhận khách online và khách đến trực tiếp | Đa chi nhánh, đa kho, phân công từng thợ |
 | Phiếu sửa, công việc và phụ tùng thực dùng | Tối ưu cầu nâng hoặc lịch theo thời lượng sửa |
 | Nhập–xuất–tồn cơ bản | Nhà cung cấp, đơn mua, kế toán và giá vốn |
@@ -67,7 +67,9 @@ Số điện thoại chuẩn hóa về dạng `+84…`. Không kiểm tra bằng
 4. Tìm xe theo `customer_id + plate_normalized`; dùng xe cũ hoặc tạo mới. Không dò và trả hồ sơ xe của khách khác cho guest.
 5. Với xe cũ, loại xe phải khớp; sai thì trả lỗi để người đặt kiểm tra, không tự đổi loại xe. Không ghi đè tên, hãng hoặc mẫu xe của hồ sơ cũ bằng dữ liệu guest.
 6. Tạo booking `CONFIRMED`, lưu snapshot thông tin người liên hệ/xe và danh sách dịch vụ với giá tham khảo tại thời điểm đặt.
-7. Commit và trả mã đặt lịch, thời gian, trạng thái và dịch vụ. Khách lưu mã trên màn hình; MVP chưa gửi tin nhắn.
+7. Nếu khách chọn, cùng transaction ghi một yêu cầu gửi xác nhận SMS hoặc Zalo. Commit rồi trả mã đặt lịch, thời gian, trạng thái và dịch vụ. Mặc định khách không nhận tin.
+
+Worker gửi xác nhận bất đồng bộ trong tối đa 15 phút từ lúc đặt lịch. Nội dung gồm tên garage, mã đặt lịch và thời gian theo múi giờ garage. Nếu booking đổi lịch, bị hủy hoặc được tiếp nhận trước khi worker nhận việc thì bỏ yêu cầu cũ. Đổi lịch, hủy, check-in, walk-in và `NO_SHOW` không gửi tin mới; Garage tự gọi khách khi không đến. Lỗi gửi không rollback booking và không đổi sang kênh khác. Trạng thái `ACCEPTED` chỉ xác nhận nhà cung cấp đã nhận yêu cầu, không khẳng định khách đã nhận tin.
 
 Booking thất bại không để lại customer/xe mới hoặc giữ chỗ dở dang. Retry cùng khóa và cùng nội dung trả lại kết quả cũ; cùng khóa nhưng khác nội dung trả `409`.
 

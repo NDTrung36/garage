@@ -187,7 +187,8 @@ Prefix `/api`. JSON UTF-8. Tên JSON dùng camelCase; tên cột DB dùng snake_
 |---|---|---|
 | `GET /public/services` | vehicleType | Dịch vụ đang hoạt động, giá tham khảo |
 | `GET /public/slots` | date `YYYY-MM-DD`, vehicleType | Slot, giờ và remainingCapacity |
-| `POST /public/bookings` | `contact`, `vehicle`, `serviceIds`, `slotId`, `note`; `Idempotency-Key` UUID | `201`: bookingCode, status, thời gian, loại xe, dịch vụ và giá tham khảo |
+| `GET /public/booking-notification-channels` | Không có | Danh sách kênh đã cấu hình, `Cache-Control: no-store` |
+| `POST /public/bookings` | `contact`, `vehicle`, `serviceIds`, `slotId`, `note`, `notificationChannel` tùy chọn `SMS`/`ZALO`; `Idempotency-Key` UUID | `201`: bookingCode, status, thời gian, loại xe, dịch vụ và giá tham khảo |
 | `POST /public/lookups` | Đúng một trong `phone`/`bookingCode`; `page`, `size` | Page DTO public allowlist. Tra mã tối đa một phần tử. Mã sai định dạng hoặc không tồn tại trả `200` và trang rỗng. |
 
 Ví dụ tạo booking:
@@ -326,8 +327,9 @@ Màn hình phiếu sửa phân biệt ghi công việc, xác nhận xuất phụ
 
 - Script đặt tập trung tại `backend/src/main/resources/db/migration`, theo version tăng toàn backend. Mỗi migration có một feature owner theo [ERD §6](erd.md#6-migration-nền-và-phần-tiếp-theo); thứ tự FK không thay đổi owner.
 - Flyway dùng driver Microsoft JDBC và module `org.flywaydb:flyway-sqlserver` được quản lý version bởi Spring Boot 3.5.16.
-- V001–V003 tạo 11 bảng nền, V002 đã có `idempotency_records`; V004 thêm version dịch vụ và override lịch. Worktree hiện có V005 `parts` và V007 `stock_movements`; V006 dành cho repair orders/items, V008 audit và V009 invoices theo owner trong [ERD §6](erd.md#6-migration-nền-và-phần-tiếp-theo). Không tạo lại bảng idempotency. Kiểm tra scripts và Flyway history trước khi chạy migration.
+- V001–V003 tạo 11 bảng nền, V002 đã có `idempotency_records`; V004 thêm version dịch vụ và override lịch. V005 `parts`, V006 repair orders/items, V007 stock movements, V008 audit, V009 invoices và V010 booking notifications lần lượt thuộc owner từng feature trong [ERD §6](erd.md#6-migration-nền-và-phần-tiếp-theo). Không tạo lại bảng idempotency. Kiểm tra scripts và Flyway history trước khi chạy migration.
 - `application.yml` hiện đặt `ddl-auto=validate`; giữ Flyway là nguồn thay đổi schema. Migration không thay đổi cấu hình TCP/xác thực hoặc tạo database/login.
+- V010 sở hữu bảng `booking_notifications`. Worker khóa booking trước rồi khóa hàng chờ, commit lease trước khi gọi eSMS; kết quả ghi bằng lease token trong transaction riêng. Job mỗi 5 giây xử lý tối đa 5 hàng. Hai kênh mặc định tắt, API public chỉ công bố kênh có đủ cấu hình. `ACCEPTED` nghĩa là eSMS trả mã 100 cùng SMSID; `UNKNOWN` cần đối soát theo RequestId.
 - Local có thể dùng cùng tài khoản đủ quyền migration; production chạy migration bằng credentials riêng trước khi khởi động ứng dụng với quyền CRUD hạn chế.
 - Không sửa migration đã áp dụng; backup trước migration có nguy cơ thay đổi dữ liệu. Rollback application chỉ thực hiện khi tương thích schema hiện tại, còn schema sửa bằng migration mới.
 

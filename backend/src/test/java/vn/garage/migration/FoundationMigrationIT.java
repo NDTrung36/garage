@@ -77,7 +77,8 @@ class FoundationMigrationIT {
             Map.entry("appointment_slots", "id:bigint starts_at:datetimeoffset(3) ends_at:datetimeoffset(3) vehicle_type:varchar(10) capacity:int closed:bit version:bigint created_at:datetimeoffset(3) updated_at:datetimeoffset(3) manual_closed:bit capacity_override:int?"),
             Map.entry("bookings", "id:bigint code:varchar(24) customer_id:bigint vehicle_id:bigint slot_id:bigint? source:varchar(10) status:varchar(20) vehicle_type_snapshot:varchar(10) contact_name_snapshot:nvarchar(100) contact_phone_snapshot:varchar(20) plate_snapshot:nvarchar(20) plate_normalized_snapshot:nvarchar(20) brand_snapshot:nvarchar(100)? model_snapshot:nvarchar(100)? customer_note:nvarchar(1000)? created_by:bigint? status_reason:nvarchar(500)? version:bigint created_at:datetimeoffset(3) updated_at:datetimeoffset(3)"),
             Map.entry("booking_services", "id:bigint booking_id:bigint service_id:bigint service_name_snapshot:nvarchar(150) reference_price_snapshot:decimal(18,0)"),
-            Map.entry("idempotency_records", "scope:varchar(100) request_key:varchar(100) request_hash:char(64) http_status:int response_json:nvarchar(max) created_at:datetimeoffset(3) expires_at:datetimeoffset(3)")
+            Map.entry("idempotency_records", "scope:varchar(100) request_key:varchar(100) request_hash:char(64) http_status:int response_json:nvarchar(max) created_at:datetimeoffset(3) expires_at:datetimeoffset(3)"),
+            Map.entry("booking_notifications", "booking_id:bigint request_id:uniqueidentifier channel:varchar(4) booking_version:bigint status:varchar(12) attempt_count:tinyint slot_starts_at:datetimeoffset(3) next_attempt_at:datetimeoffset(3) expires_at:datetimeoffset(3) lease_until:datetimeoffset(3)? lease_token:uniqueidentifier? provider_message_id:varchar(100)? result_code:varchar(40)? created_at:datetimeoffset(3) updated_at:datetimeoffset(3)")
     );
     private static String url;
     private static Properties credentials;
@@ -100,13 +101,15 @@ class FoundationMigrationIT {
             Set<String> tables = tables(c);
             Set<String> migrated = new HashSet<>(schemaContract().keySet());
             migrated.add("flyway_schema_history");
+            Set<String> priorV009 = new HashSet<>(migrated);
+            priorV009.remove("booking_notifications");
             Set<String> foundation = new HashSet<>(Set.of("users", "customers", "vehicles", "services",
                     "garage_settings", "working_hours", "calendar_exceptions", "appointment_slots",
                     "bookings", "booking_services", "idempotency_records", "flyway_schema_history"));
-            assertTrue(tables.isEmpty() || tables.equals(foundation) || tables.equals(migrated),
+            assertTrue(tables.isEmpty() || tables.equals(foundation) || tables.equals(priorV009) || tables.equals(migrated),
                     "Use an empty dedicated database or an exact recognized schema before migration");
         }
-        targetVersion = 9;
+        targetVersion = 10;
         var configuration = Flyway.configure().dataSource(url, credentials.getProperty("user"), credentials.getProperty("password"))
                 .locations("classpath:db/migration").defaultSchema("dbo")
                 .cleanDisabled(true).baselineOnMigrate(false).validateOnMigrate(true).target(Integer.toString(targetVersion));
@@ -129,8 +132,10 @@ class FoundationMigrationIT {
                     "bookings", "booking_services", "idempotency_records", "flyway_schema_history"));
             Set<String> complete = new HashSet<>(schemaContract().keySet());
             complete.add("flyway_schema_history");
-            assertTrue(actual.isEmpty() || actual.equals(foundation) || actual.equals(complete),
-                    "Upgrade database must be empty, exact V004, or an exact prior V009 run");
+            Set<String> priorV009 = new HashSet<>(complete);
+            priorV009.remove("booking_notifications");
+            assertTrue(actual.isEmpty() || actual.equals(foundation) || actual.equals(priorV009) || actual.equals(complete),
+                    "Upgrade database must be empty, exact V004, V009, or V010 schema");
         }
 
         var v004 = Flyway.configure().dataSource(upgradeUrl, credentials.getProperty("user"), credentials.getProperty("password"))
@@ -146,20 +151,32 @@ class FoundationMigrationIT {
                 else assertEquals("1", Long.toString(existingFixture), "Expected exactly one retained V004 fixture");
                 assertEquals("4", scalar(c, "SELECT COUNT(*) FROM dbo.flyway_schema_history WHERE success=1"));
             } else {
-                assertEquals("9", Long.toString(appliedCount), "Upgrade database must be at V004 or V009");
+                assertTrue(appliedCount == 9 || appliedCount == 10, "Upgrade database must be at V004, V009 or V010");
                 assertEquals("1", Long.toString(existingFixture), "Expected exactly one retained V004 fixture");
                 assertEquals("1", scalar(c, "SELECT COUNT(*) FROM dbo.bookings WHERE code='IT-SC02-V004-CONFIRMED' AND status='CONFIRMED'"),
                         "Existing V004 fixture must remain CONFIRMED");
             }
         }
 
-        var latest = Flyway.configure().dataSource(upgradeUrl, credentials.getProperty("user"), credentials.getProperty("password"))
+        var v009 = Flyway.configure().dataSource(upgradeUrl, credentials.getProperty("user"), credentials.getProperty("password"))
                 .locations("classpath:db/migration").defaultSchema("dbo").cleanDisabled(true).baselineOnMigrate(false)
                 .validateOnMigrate(true).target("9").load();
+        if (Long.parseLong(v009.info().current().getVersion().getVersion()) < 9) v009.migrate();
+        v009.validate();
+        try (Connection c = connect(upgradeUrl)) {
+            long version = Long.parseLong(scalar(c, "SELECT MAX(version) FROM dbo.flyway_schema_history WHERE success=1"));
+            assertTrue(version == 9 || version == 10);
+            if (version == 9) assertEquals("0", scalar(c, "SELECT COUNT(*) FROM sys.tables WHERE name='booking_notifications'"));
+        }
+        var latest = Flyway.configure().dataSource(upgradeUrl, credentials.getProperty("user"), credentials.getProperty("password"))
+                .locations("classpath:db/migration").defaultSchema("dbo").cleanDisabled(true).baselineOnMigrate(false)
+                .validateOnMigrate(true).target("10").load();
         latest.migrate();
         latest.validate();
         try (Connection c = connect(upgradeUrl)) {
-            assertEquals("9", scalar(c, "SELECT COUNT(*) FROM dbo.flyway_schema_history WHERE success=1"));
+            assertEquals("10", scalar(c, "SELECT COUNT(*) FROM dbo.flyway_schema_history WHERE success=1"));
+            assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.tables WHERE name='booking_notifications'"));
+            assertEquals("0", scalar(c, "SELECT COUNT(*) FROM dbo.booking_notifications"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM dbo.bookings WHERE code='IT-SC02-V004-CONFIRMED' AND status='CONFIRMED'"));
             assertEquals("+84911111111:51A11111:CAR:Fixture nâng cấp SC02:+84911111111:51A11111", scalar(c, """
                     SELECT CONCAT(cu.phone_normalized,':',v.plate_normalized,':',b.vehicle_type_snapshot,':',
@@ -182,7 +199,7 @@ class FoundationMigrationIT {
                     "Confirmed legacy booking must not be backfilled into a repair order");
             Set<String> expected = new HashSet<>(schemaContract().keySet());
             expected.add("flyway_schema_history");
-            assertEquals(expected, tables(c), "V004 upgrade must end at the exact V009 table set");
+            assertEquals(expected, tables(c), "V004 upgrade must end at the exact V010 table set");
         }
     }
 
@@ -359,7 +376,7 @@ class FoundationMigrationIT {
                 assertEquals(expected, actual, table.getKey());
             }
             assertEquals("0", scalar(c, "SELECT COUNT(*) FROM sys.foreign_keys WHERE delete_referential_action<>0 OR update_referential_action<>0 OR is_disabled=1 OR is_not_trusted=1"));
-            assertEquals("21", scalar(c, "SELECT COUNT(*) FROM sys.foreign_keys"));
+            assertEquals("22", scalar(c, "SELECT COUNT(*) FROM sys.foreign_keys"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.bookings') AND name='UX_bookings_slot_plate_occupied' AND is_unique=1 AND has_filter=1"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.idempotency_records') AND name='IX_idempotency_records_expiry'"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.parts') AND name='UX_parts_code' AND is_unique=1"));
@@ -369,6 +386,9 @@ class FoundationMigrationIT {
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.repair_orders') AND name='UX_repair_orders_booking' AND is_unique=1"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.invoices') AND name='UX_invoices_repair_order' AND is_unique=1"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.invoices') AND name='UX_invoices_code' AND is_unique=1"));
+            assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.booking_notifications') AND name='UX_booking_notifications_request_id' AND is_unique=1"));
+            assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.booking_notifications') AND name='IX_booking_notifications_due'"));
+            assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.booking_notifications') AND name='IX_booking_notifications_expired_leases'"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.audit_logs') AND name='IX_audit_logs_entity_created'"));
             for (String constraint : new String[]{
                     "DF_repair_orders_status", "DF_repair_orders_received_at", "DF_repair_orders_version",

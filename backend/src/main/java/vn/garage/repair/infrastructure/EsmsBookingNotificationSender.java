@@ -1,11 +1,10 @@
 package vn.garage.repair.infrastructure;
 
-import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
@@ -25,12 +24,9 @@ public class EsmsBookingNotificationSender implements BookingNotificationSender 
     private final RestClient client;
 
     public EsmsBookingNotificationSender(BookingNotificationConfiguration configuration,
-                                         RestClient.Builder builder) {
+                                         @Qualifier("bookingNotificationRestClientBuilder") RestClient.Builder builder) {
         this.configuration = configuration;
-        var httpClient = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-        var requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(Duration.ofSeconds(5));
-        this.client = builder.requestFactory(requestFactory).build();
+        this.client = builder.build();
     }
 
     @Override

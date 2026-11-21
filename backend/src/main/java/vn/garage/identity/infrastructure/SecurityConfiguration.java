@@ -44,6 +44,7 @@ public class SecurityConfiguration {
                 .requestMatchers("/api/auth/csrf", "/api/auth/login", "/api/auth/logout").permitAll()
                 .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers("/api/public/**").permitAll()
+                .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/staff/**").hasAnyRole("ADMIN", "STAFF")
                 .anyRequest().denyAll())

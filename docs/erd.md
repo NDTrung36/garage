@@ -220,12 +220,30 @@ erDiagram
         datetimeoffset created_at
         datetimeoffset expires_at
     }
+    BOOKING_NOTIFICATIONS {
+        bigint booking_id PK,FK
+        uniqueidentifier request_id UK
+        varchar channel
+        bigint booking_version
+        varchar status
+        tinyint attempt_count
+        datetimeoffset slot_starts_at
+        datetimeoffset next_attempt_at
+        datetimeoffset expires_at
+        datetimeoffset lease_until
+        uniqueidentifier lease_token
+        varchar provider_message_id
+        varchar result_code
+        datetimeoffset created_at
+        datetimeoffset updated_at
+    }
 
     CUSTOMERS ||--o{ VEHICLES : contacts
     CUSTOMERS ||--o{ BOOKINGS : books
     VEHICLES ||--o{ BOOKINGS : used_for
     APPOINTMENT_SLOTS o|--o{ BOOKINGS : receives
     BOOKINGS ||--|{ BOOKING_SERVICES : requests
+    BOOKINGS ||--o| BOOKING_NOTIFICATIONS : confirms
     SERVICES ||--o{ BOOKING_SERVICES : selected
     BOOKINGS ||--o| REPAIR_ORDERS : checked_in_as
     REPAIR_ORDERS ||--o{ REPAIR_ITEMS : contains

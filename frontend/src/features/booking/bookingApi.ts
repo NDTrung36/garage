@@ -1,6 +1,7 @@
 import { publicApi, PublicApiError } from '../../api/publicClient';
 
 export type VehicleType = 'CAR' | 'MOTORBIKE';
+export type BookingNotificationChannel = 'SMS' | 'ZALO';
 export type GarageService = { id: string; code: string; name: string; description: string | null; vehicleType: VehicleType | 'BOTH'; price: number };
 export type OpenSlot = { id: string; startsAt: string; endsAt: string; remainingCapacity: number; closed: boolean };
 export type BookingPayload = {
@@ -9,6 +10,7 @@ export type BookingPayload = {
   serviceIds: string[];
   slotId: string;
   note?: string;
+  notificationChannel?: BookingNotificationChannel;
 };
 export type BookingResult = {
   bookingCode: string; status: string; startsAt: string; endsAt: string; vehicleType: VehicleType;
@@ -19,6 +21,11 @@ export const listServices = (vehicleType: VehicleType, signal?: AbortSignal) =>
   publicApi<GarageService[]>(`/public/services?vehicleType=${vehicleType}`, { signal });
 export const listSlots = (date: string, vehicleType: VehicleType, signal?: AbortSignal) =>
   publicApi<OpenSlot[]>(`/public/slots?date=${encodeURIComponent(date)}&vehicleType=${vehicleType}`, { signal });
+export async function listBookingNotificationChannels(signal?: AbortSignal): Promise<BookingNotificationChannel[]> {
+  const result = await publicApi<{ channels?: unknown }>('/public/booking-notification-channels', { signal });
+  if (!Array.isArray(result?.channels)) return [];
+  return result.channels.filter((channel): channel is BookingNotificationChannel => channel === 'SMS' || channel === 'ZALO');
+}
 export async function createBooking(payload: BookingPayload, key: string): Promise<BookingResult> {
   const result = await publicApi<Partial<BookingResult> | null>('/public/bookings', {
     method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify(payload),

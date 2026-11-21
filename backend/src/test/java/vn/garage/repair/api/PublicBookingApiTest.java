@@ -28,6 +28,8 @@ import vn.garage.repair.application.GuestBookingService;
 import vn.garage.repair.application.PublicBookingLookup;
 import vn.garage.repair.application.SlotGenerator;
 import vn.garage.repair.domain.GuestBookingRequest;
+import vn.garage.repair.infrastructure.BookingNotificationConfiguration;
+import vn.garage.repair.domain.BookingNotificationChannel;
 
 @WebMvcTest({PublicBookingController.class, PublicSlotsController.class})
 @Import({SecurityConfiguration.class, PublicBookingApiTest.ClockConfig.class})
@@ -39,6 +41,7 @@ class PublicBookingApiTest {
     @MockitoBean PublicBookingLookup lookups;
     @MockitoBean SlotGenerator slots;
     @MockitoBean SessionValidityService validity;
+    @MockitoBean BookingNotificationConfiguration notificationConfiguration;
 
     @Test @WithAnonymousUser void guestCanBookWithoutLoginOrCsrfAndGetsOnlyPublicResult() throws Exception {
         when(bookings.create(any(GuestBookingRequest.class), eq(BOOKING_KEY)))
@@ -58,6 +61,24 @@ class PublicBookingApiTest {
         }
         mvc.perform(validBooking()).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REQUIRED"));
+        verifyNoInteractions(bookings);
+    }
+
+    @Test @WithAnonymousUser void exposesOnlyConfiguredNotificationChannelsAndRejectsUnknownChannel() throws Exception {
+        when(notificationConfiguration.availableChannels()).thenReturn(List.of(BookingNotificationChannel.SMS));
+        mvc.perform(get("/api/public/booking-notification-channels"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.channels[0]").value("SMS"))
+                .andExpect(jsonPath("$.channels[1]").doesNotExist());
+
+        mvc.perform(post("/api/public/bookings").header("Idempotency-Key", BOOKING_KEY)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"contact":{"fullName":"Nguyễn Văn An","phone":"0912345678"},
+                                 "vehicle":{"type":"MOTORBIKE","plateNumber":"59A1-123.45"},
+                                 "serviceIds":["7"],"slotId":"2","notificationChannel":"EMAIL"}
+                                """))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_NOTIFICATION_CHANNEL"));
         verifyNoInteractions(bookings);
     }
 

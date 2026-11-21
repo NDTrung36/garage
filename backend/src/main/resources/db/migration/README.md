@@ -15,12 +15,13 @@ Schema nền cho Guest Booking, tương thích SQL Server 2022+. Một backend, 
 | V007 | Ledger `stock_movements` (feature kho), phụ thuộc V005 và V006 |
 | V008 | `audit_logs` (SC-02), có CHECK JSON và index theo entity/actor |
 | V009 | `invoices` (SC-02), unique theo mã/phiếu và CHECK trạng thái thanh toán |
+| V010 | Hàng chờ xác nhận booking qua SMS/Zalo, trạng thái gửi, lease và retry |
 
 Guest booking và lookup dùng lại V001–V002, không thêm migration riêng: customer/vehicle upsert theo unique index, booking lưu snapshot, `booking_services` lưu dịch vụ/giá, `idempotency_records` lưu kết quả 24 giờ.
 
 V001–V003 tạo 11 bảng nền. V005 thêm bảng `parts`, chưa seed phụ tùng. V006 tạo phiếu rỗng, không backfill booking `CONFIRMED`; V007 tạo ledger sau khi V006 đã tạo `repair_orders`/`repair_items`. V008–V009 hoàn tất audit và hóa đơn. `idempotency_records` đã có từ V002 và không được tạo lại.
 
-Schema tích hợp V001–V009 có 17 bảng nghiệp vụ/nền và 21 FK, chưa tính `flyway_schema_history`. INV-10 đã quan sát Flyway áp dụng 9 migration trên DB sạch, chạy lại 0 migration và nâng từ V004 lên V009. Bộ integration test còn ca đỏ, xem [bằng chứng INV-10](../../../../../../docs/plans/phu-tung-ton-kho-handoff.md#bằng-chứng-inv-10).
+V010 thêm `booking_notifications` với một hàng tối đa cho mỗi booking đã chọn kênh. Bảng lưu trạng thái gửi và mã đối soát, không sao chép PII hoặc nội dung tin. Không backfill booking cũ. Schema V001–V010 có 18 bảng nghiệp vụ/nền và 22 FK, chưa tính `flyway_schema_history`.
 
 ## Quy ước
 

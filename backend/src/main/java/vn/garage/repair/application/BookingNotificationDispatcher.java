@@ -80,7 +80,7 @@ public class BookingNotificationDispatcher {
         }
         Duration delay = notification.attemptCount() == 1 ? Duration.ofSeconds(15) : Duration.ofSeconds(60);
         OffsetDateTime nextAttempt = now.plus(delay);
-        if (!nextAttempt.isBefore(notification.slotStartsAt())) {
+        if (!nextAttempt.isBefore(notification.expiresAt())) {
             notifications.markUnknown(notification.leaseToken(), "RETRY_WINDOW_CLOSED", now);
             return;
         }

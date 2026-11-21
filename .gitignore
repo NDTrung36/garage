@@ -17,6 +17,7 @@ Thumbs.db
 **/node_modules/
 **/dist/
 *.tsbuildinfo
+**/test-results/
 
 # Local build caches
 .cache/

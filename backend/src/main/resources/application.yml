@@ -42,6 +42,20 @@ garage:
   timezone: Asia/Ho_Chi_Minh
   public:
     trusted-proxies: ${PUBLIC_TRUSTED_PROXIES:}
+  notifications:
+    garage-name: ${BOOKING_NOTIFICATIONS_GARAGE_NAME:Garage Workshop}
+    esms:
+      api-key: ${ESMS_API_KEY:}
+      secret-key: ${ESMS_SECRET_KEY:}
+      sandbox: ${BOOKING_NOTIFICATIONS_SANDBOX:true}
+    sms:
+      enabled: ${BOOKING_NOTIFICATIONS_SMS_ENABLED:false}
+      brandname: ${BOOKING_NOTIFICATIONS_SMS_BRANDNAME:}
+      content: ${BOOKING_NOTIFICATIONS_SMS_CONTENT:}
+    zalo:
+      enabled: ${BOOKING_NOTIFICATIONS_ZALO_ENABLED:false}
+      oaid: ${BOOKING_NOTIFICATIONS_ZALO_OAID:}
+      template-id: ${BOOKING_NOTIFICATIONS_ZALO_TEMPLATE_ID:}
   identity:
     bootstrap:
       enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PublicApiError } from '../../api/publicClient';
-import { createBooking, formatGarageTime, garageDate, listServices, listSlots, type BookingPayload, type BookingResult, type GarageService, type OpenSlot, type VehicleType } from './bookingApi';
+import { createBooking, formatGarageTime, garageDate, listBookingNotificationChannels, listServices, listSlots, type BookingNotificationChannel, type BookingPayload, type BookingResult, type GarageService, type OpenSlot, type VehicleType } from './bookingApi';
 
 type SlotQuery = { vehicleType: VehicleType; date: string };
 type Availability = { query: SlotQuery; services: GarageService[]; slots: OpenSlot[]; error?: string };
@@ -18,6 +18,8 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
   });
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [notificationChannels, setNotificationChannels] = useState<BookingNotificationChannel[]>([]);
+  const [notificationChannel, setNotificationChannel] = useState<BookingNotificationChannel | ''>('');
   const [slotId, setSlotId] = useState<string>(() => {
     return new URLSearchParams(window.location.search).get('slotId') || '';
   });
@@ -53,6 +55,14 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
     return () => controller.abort();
   }, [query]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    listBookingNotificationChannels(controller.signal)
+      .then(setNotificationChannels)
+      .catch(() => setNotificationChannels([]));
+    return () => controller.abort();
+  }, []);
+
   function changeQuery(next: SlotQuery) {
     setSlotId('');
     setError('');
@@ -76,6 +86,7 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
         brand: String(form.get('brand') ?? '') || undefined, model: String(form.get('model') ?? '') || undefined },
       serviceIds: [...selectedServices].sort(), slotId,
       note: String(form.get('note') ?? '') || undefined,
+      notificationChannel: notificationChannel || undefined,
     };
     const body = JSON.stringify(payload);
     if (!attempt.current || attempt.current.body !== body) attempt.current = { key: crypto.randomUUID(), body };
@@ -115,6 +126,19 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
       </>}
       <h2>2. Thông tin liên hệ và phương tiện</h2>
       <div className="form-grid"><label>Họ tên<input name="fullName" required minLength={2} maxLength={100} autoComplete="name" /></label><label>Số điện thoại<input name="phone" type="tel" required maxLength={40} autoComplete="tel" placeholder="0912 345 678" /></label><label>Biển số xe<input name="plateNumber" required maxLength={40} placeholder="Ví dụ: 59A1-123.45" /></label><label>Hãng xe<input name="brand" maxLength={100} /></label><label>Dòng xe<input name="model" maxLength={100} /></label></div>
+      {notificationChannels.length > 0 && <fieldset>
+        <legend>Nhận tin xác nhận</legend>
+        <p className="muted">Tin được gửi đến số điện thoại bạn đã nhập ở trên.</p>
+        <div className="service-options">
+          <label className="choice-card"><input type="radio" name="notificationChannel" checked={!notificationChannel} onChange={() => setNotificationChannel('')} />
+            <span><b>Không nhận tin</b></span></label>
+          {notificationChannels.map((channel) => <label className="choice-card" key={channel}>
+            <input type="radio" name="notificationChannel" checked={notificationChannel === channel}
+              onChange={() => setNotificationChannel(channel)} />
+            <span><b>{channel === 'SMS' ? 'SMS' : 'Zalo'}</b></span>
+          </label>)}
+        </div>
+      </fieldset>}
       <label>Ghi chú<textarea name="note" maxLength={1000} rows={3} placeholder="Mô tả ngắn tình trạng xe (không bắt buộc)" /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="booking-actions"><span className="muted">Giá thực tế được xác nhận sau khi garage kiểm tra xe.</span><button disabled={!canSubmit}>{submitting ? 'Đang gửi…' : 'Xác nhận đặt lịch'}</button></div>

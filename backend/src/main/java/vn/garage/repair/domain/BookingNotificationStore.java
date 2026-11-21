@@ -23,6 +23,6 @@ public interface BookingNotificationStore {
     boolean markUnknown(UUID leaseToken, String resultCode, OffsetDateTime now);
 
     record Notification(long bookingId, UUID requestId, BookingNotificationChannel channel, int attemptCount,
-                        UUID leaseToken, String bookingCode, String contactName, String phone,
-                        OffsetDateTime slotStartsAt) { }
+                        UUID leaseToken, String bookingCode, String phone,
+                        OffsetDateTime slotStartsAt, OffsetDateTime expiresAt) { }
 }
