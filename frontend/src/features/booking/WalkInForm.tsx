@@ -144,20 +144,20 @@ export function WalkInForm({ userId, onNavigate }: Props) {
       <fieldset className="intake-edit" disabled={pending || busy}>
         <legend>Khách hàng và xe</legend>
         <div className="form-grid">
-          <label>Họ và tên<input value={contact.fullName} maxLength={100} required autoComplete="name" aria-invalid={Boolean(fields['contact.fullName'])}
+          <label htmlFor="walkin-fullname">Họ và tên<input id="walkin-fullname" name="fullName" value={contact.fullName} maxLength={100} required autoComplete="name" aria-invalid={Boolean(fields['contact.fullName'])}
             onChange={(event) => setContact({ ...contact, fullName: event.target.value })} /><IntakeFieldError message={fields['contact.fullName']} /></label>
-          <label>Số điện thoại<input type="tel" value={contact.phone} maxLength={40} required autoComplete="tel" aria-invalid={Boolean(fields['contact.phone'])}
+          <label htmlFor="walkin-phone">Số điện thoại<input id="walkin-phone" name="phone" type="tel" value={contact.phone} maxLength={40} required autoComplete="tel" aria-invalid={Boolean(fields['contact.phone'])}
             onChange={(event) => setContact({ ...contact, phone: event.target.value })} /><IntakeFieldError message={fields['contact.phone']} /></label>
-          <label>Loại xe<select value={vehicle.type} aria-invalid={Boolean(fields['vehicle.type'])} onChange={(event) => {
+          <label htmlFor="walkin-vehicletype">Loại xe<select id="walkin-vehicletype" name="vehicleType" value={vehicle.type} aria-invalid={Boolean(fields['vehicle.type'])} onChange={(event) => {
             setServiceLoading(true);
             setServices([]);
             setVehicle({ ...vehicle, type: event.target.value as VehicleType });
           }}><option value="CAR">Ô tô</option><option value="MOTORBIKE">Xe máy</option></select><IntakeFieldError message={fields['vehicle.type']} /></label>
-          <label>Biển số<input value={vehicle.plateNumber} maxLength={20} required aria-invalid={Boolean(fields['vehicle.plateNumber'])}
+          <label htmlFor="walkin-platenumber">Biển số<input id="walkin-platenumber" name="plateNumber" value={vehicle.plateNumber} maxLength={20} required aria-invalid={Boolean(fields['vehicle.plateNumber'])}
             onChange={(event) => setVehicle({ ...vehicle, plateNumber: event.target.value })} /><IntakeFieldError message={fields['vehicle.plateNumber']} /></label>
-          <label>Hãng xe<input value={vehicle.brand} maxLength={100} aria-invalid={Boolean(fields['vehicle.brand'])}
+          <label htmlFor="walkin-brand">Hãng xe<input id="walkin-brand" name="brand" value={vehicle.brand} maxLength={100} aria-invalid={Boolean(fields['vehicle.brand'])}
             onChange={(event) => setVehicle({ ...vehicle, brand: event.target.value })} /><IntakeFieldError message={fields['vehicle.brand']} /></label>
-          <label>Mẫu xe<input value={vehicle.model} maxLength={100} aria-invalid={Boolean(fields['vehicle.model'])}
+          <label htmlFor="walkin-model">Mẫu xe<input id="walkin-model" name="model" value={vehicle.model} maxLength={100} aria-invalid={Boolean(fields['vehicle.model'])}
             onChange={(event) => setVehicle({ ...vehicle, model: event.target.value })} /><IntakeFieldError message={fields['vehicle.model']} /></label>
         </div>
         <h2>Dịch vụ yêu cầu</h2>
@@ -174,7 +174,7 @@ export function WalkInForm({ userId, onNavigate }: Props) {
             </label>
           ))}</div>}
         <IntakeFieldError message={fields.serviceIds} />
-        <label>Yêu cầu của khách<textarea value={note} maxLength={1000} rows={2} aria-invalid={Boolean(fields.note)}
+        <label htmlFor="walkin-note">Yêu cầu của khách<textarea id="walkin-note" name="note" value={note} maxLength={1000} rows={2} aria-invalid={Boolean(fields.note)}
           onChange={(event) => setNote(event.target.value)} /><IntakeFieldError message={fields.note} /></label>
         <h2>Thông tin tiếp nhận</h2>
         <IntakeFields draft={details} onChange={setDetails} errors={fields} />
@@ -201,12 +201,12 @@ export function IntakeFields({ draft, onChange, errors }: {
   draft: IntakeDraft; onChange: (value: IntakeDraft) => void; errors: Record<string, string>;
 }) {
   return <>
-    <label>Số km hiện tại<input inputMode="numeric" value={draft.odometerKm} aria-invalid={Boolean(errors.odometerKm)}
+    <label htmlFor="intake-odometer">Số km hiện tại<input id="intake-odometer" name="odometerKm" inputMode="numeric" value={draft.odometerKm} aria-invalid={Boolean(errors.odometerKm)}
       onChange={(event) => onChange({ ...draft, odometerKm: event.target.value })} /><IntakeFieldError message={errors.odometerKm} /></label>
     <div className="form-grid">
-      <label>Tình trạng xe<textarea value={draft.conditionNotes} maxLength={2000} rows={3} aria-invalid={Boolean(errors.conditionNotes)}
+      <label htmlFor="intake-condition">Tình trạng xe<textarea id="intake-condition" name="conditionNotes" value={draft.conditionNotes} maxLength={2000} rows={3} aria-invalid={Boolean(errors.conditionNotes)}
         onChange={(event) => onChange({ ...draft, conditionNotes: event.target.value })} /><IntakeFieldError message={errors.conditionNotes} /></label>
-      <label>Ghi chú nội bộ<textarea value={draft.internalNotes} maxLength={2000} rows={3} aria-invalid={Boolean(errors.internalNotes)}
+      <label htmlFor="intake-internal">Ghi chú nội bộ<textarea id="intake-internal" name="internalNotes" value={draft.internalNotes} maxLength={2000} rows={3} aria-invalid={Boolean(errors.internalNotes)}
         onChange={(event) => onChange({ ...draft, internalNotes: event.target.value })} /><IntakeFieldError message={errors.internalNotes} /></label>
     </div>
   </>;

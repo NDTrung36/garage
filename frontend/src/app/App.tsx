@@ -58,10 +58,33 @@ export function App() {
   async function login(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setError('');
     const data = new FormData(e.currentTarget);
-    try { await getCsrf(); const result = await api<GarageUser>('/auth/login', { method: 'POST', body: JSON.stringify({ username: data.get('username'), password: data.get('password') }) }); setUser(result); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Không đăng nhập được.'); }
+    try {
+      await getCsrf();
+      const result = await api<GarageUser>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: data.get('username'), password: data.get('password') }),
+      });
+      setUser(result);
+      if (isPublicPath(path) || (result.role !== 'ADMIN' && path.startsWith('/admin'))) {
+        navigate('/staff');
+      } else if (result.role === 'ADMIN' && path === '/staff') {
+        navigate('/admin/reports');
+      }
+    }
+    catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
+        setError('Đăng nhập quá số lần cho phép. Vui lòng đợi 1 phút rồi thử lại.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Không đăng nhập được.');
+      }
+    }
   }
-  async function logout() { await getCsrf(); await api('/auth/logout', { method: 'POST' }); setUser(null); }
+  async function logout() {
+    await getCsrf();
+    await api('/auth/logout', { method: 'POST' });
+    setUser(null);
+    navigate('/staff');
+  }
   function navigate(next: string) { history.pushState({}, '', next); setPath(next); }
   if (isPublicPath(path)) {
     return (

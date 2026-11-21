@@ -274,10 +274,16 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     // Verify Form Fields
     const form = page.locator('form.booking-form');
     await expect(form).toBeVisible();
-    await expect(form.locator('label', { hasText: 'Họ và tên' }).locator('input')).toBeVisible();
-    await expect(form.locator('label', { hasText: 'Số điện thoại' }).locator('input')).toBeVisible();
-    await expect(form.locator('label', { hasText: 'Loại xe' }).locator('select')).toBeVisible();
-    await expect(form.locator('label', { hasText: 'Biển số' }).locator('input')).toBeVisible();
+    await expect(form.locator('input[name="fullName"]')).toBeVisible();
+    await expect(form.locator('input[name="phone"]')).toBeVisible();
+    await expect(form.locator('select[name="vehicleType"]')).toBeVisible();
+    await expect(form.locator('input[name="plateNumber"]')).toBeVisible();
+    await expect(form.locator('input[name="brand"]')).toBeVisible();
+    await expect(form.locator('input[name="model"]')).toBeVisible();
+    await expect(form.locator('textarea[name="note"]')).toBeVisible();
+    await expect(form.locator('input[name="odometerKm"]')).toBeVisible();
+    await expect(form.locator('textarea[name="conditionNotes"]')).toBeVisible();
+    await expect(form.locator('textarea[name="internalNotes"]')).toBeVisible();
     await expect(form.locator('button[type="submit"]')).toContainText('Tiếp nhận và mở phiếu');
 
     expect(uncaughtExceptions).toEqual([]);
@@ -370,11 +376,7 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     await expect(sidebar.locator('button.nav', { hasText: 'Lịch garage' })).toHaveCount(0);
     await expect(sidebar.locator('button.nav', { hasText: 'Tài khoản nhân viên' })).toHaveCount(0);
 
-    // Navigate to Staff Dashboard
-    const dashboardNav = sidebar.locator('button.nav', { hasText: 'Dashboard' });
-    await dashboardNav.click();
-
-    // Verify Staff Greeting
+    // Verify Staff Greeting (automatically routed to /staff on login)
     await expect(page).toHaveURL(/\/staff$/);
     await expect(page.locator('h1', { hasText: 'Xin chào, Staff' })).toBeVisible();
     await assertNoHeader();
@@ -413,6 +415,17 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     await expect(deniedParts.locator('h1')).toHaveText('Trang này dành cho quản trị viên');
     await deniedParts.locator('button', { hasText: 'Mở phụ tùng và tồn kho' }).click();
     await expect(page).toHaveURL(/\/staff\/parts/);
+
+    // Bug 1 Verification: When logging in at an admin URL as Staff, auto-redirect to /staff
+    const staffLogoutBtn = page.locator('aside .profile button.outline', { hasText: 'Đăng xuất' });
+    await staffLogoutBtn.click();
+    await page.goto('/admin/users');
+    await expect(page.locator('.login-shell')).toBeVisible();
+    await page.locator('input[name="username"]').fill('staff');
+    await page.locator('input[name="password"]').fill('123456');
+    await page.locator('form.login button', { hasText: 'Đăng nhập' }).click();
+    await expect(page).toHaveURL(/\/staff$/);
+    await expect(page.locator('h1', { hasText: 'Xin chào, Staff' })).toBeVisible();
 
     expect(uncaughtExceptions).toEqual([]);
   });
