@@ -1,4 +1,5 @@
 import { api, ApiError } from '../../api/client';
+import { publicApi } from '../../api/publicClient';
 import type { BookingPayload, VehicleType } from './bookingApi';
 
 export const bookingStatuses = {
@@ -16,6 +17,7 @@ export type StaffBooking = {
   source: 'ONLINE' | 'WALK_IN';
   status: BookingStatus;
   version: number;
+  slotId: string | null;
   startsAt: string | null;
   endsAt: string | null;
   receivedAt: string | null;
@@ -38,6 +40,11 @@ export type IntakeResult = {
   repairOrderId: string;
   repairStatus: 'IN_PROGRESS' | 'COMPLETED';
 };
+export type BookingManagementResult = {
+  bookingId: string; bookingCode: string; bookingStatus: BookingStatus; bookingVersion: number;
+  slotId: string; startsAt: string; endsAt: string;
+};
+export type AvailableSlot = { id: string; startsAt: string; endsAt: string; remainingCapacity: number; closed: boolean };
 
 export const emptyIntakeDraft: IntakeDraft = { odometerKm: '', conditionNotes: '', internalNotes: '' };
 export const repairOrderPath = (id: string) => `/staff/repair-orders/${id}`;
@@ -54,6 +61,34 @@ export function checkInBooking(id: string, expectedVersion: number, details: Int
 
 export function createWalkIn(payload: WalkInPayload, key: string, signal: AbortSignal) {
   return submitIntake('/staff/walk-ins', payload, signal, key);
+}
+
+export function rescheduleBooking(id: string, expectedVersion: number, targetSlotId: string,
+                                  reason: string, key: string, signal: AbortSignal) {
+  return api<BookingManagementResult>(`/staff/bookings/${id}/reschedule`, {
+    method: 'POST', headers: { 'Idempotency-Key': key },
+    body: JSON.stringify({ expectedVersion, targetSlotId, reason: reason || null }), signal,
+  });
+}
+
+export function cancelBooking(id: string, expectedVersion: number, reason: string,
+                              key: string, signal: AbortSignal) {
+  return api<BookingManagementResult>(`/staff/bookings/${id}/cancel`, {
+    method: 'POST', headers: { 'Idempotency-Key': key },
+    body: JSON.stringify({ expectedVersion, reason }), signal,
+  });
+}
+
+export function markBookingNoShow(id: string, expectedVersion: number, key: string, signal: AbortSignal) {
+  return api<BookingManagementResult>(`/staff/bookings/${id}/no-show`, {
+    method: 'POST', headers: { 'Idempotency-Key': key },
+    body: JSON.stringify({ expectedVersion }), signal,
+  });
+}
+
+export async function listRescheduleSlots(date: string, vehicleType: VehicleType, signal: AbortSignal) {
+  const response = await publicApi<AvailableSlot[]>(`/public/slots?date=${encodeURIComponent(date)}&vehicleType=${vehicleType}`, { signal });
+  return response;
 }
 
 async function submitIntake(path: string, payload: object, signal: AbortSignal, key?: string) {

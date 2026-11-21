@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { GarageUser } from '../../api/client';
 import { listMovements, listPartOptions } from './api';
 import { StockMovementForm } from './StockMovementForm';
-import { movementLabels, type MovementPage, type PartOption, type StockCommand, type StockFilter, type StockMovement } from './types';
+import { formatQuantity, movementLabels, type MovementPage, type PartOption, type StockCommand, type StockFilter, type StockMovement } from './types';
 import { useStockCommand } from './useStockCommand';
 
 type Props = { user: GarageUser };
@@ -75,8 +75,9 @@ export function StockMovementsPage({ user }: Props) {
 
 function MovementRow({ movement }: { movement: StockMovement }) {
   const isIncrease = !movement.quantityDelta.startsWith('-');
-  const shownDelta = movement.quantityDelta.startsWith('-') || movement.quantityDelta.startsWith('+') ? movement.quantityDelta : `${isIncrease ? '+' : ''}${movement.quantityDelta}`;
-  return <article className="movement-row"><div className={`movement-icon ${isIncrease ? 'increase' : 'decrease'}`}>{isIncrease ? '＋' : '−'}</div><div className="movement-main"><div className="movement-topline"><div><span className={`movement-type movement-${movement.movementType.toLowerCase()}`}>{movementLabels[movement.movementType]}</span><b>{movement.partCode}</b></div><time dateTime={movement.createdAt}>{formatDate(movement.createdAt)}</time></div><p className="movement-reason">{movement.reason}</p>{movement.note && <p className="movement-note">Ghi chú: {movement.note}</p>}<div className="movement-meta"><span>Thực hiện bởi <b>{movement.actorDisplayName || `#${movement.actorId}`}</b></span>{movement.repairOrderId && <span>Phiếu sửa chữa <b>#{movement.repairOrderId}</b></span>}</div></div><div className="movement-balance"><b className={isIncrease ? 'positive' : 'negative'}>{shownDelta}</b><small>{movement.quantityBefore} → {movement.quantityAfter}</small></div></article>;
+  const formattedDelta = formatQuantity(movement.quantityDelta);
+  const shownDelta = formattedDelta.startsWith('-') || formattedDelta.startsWith('+') ? formattedDelta : `${isIncrease ? '+' : ''}${formattedDelta}`;
+  return <article className="movement-row"><div className={`movement-icon ${isIncrease ? 'increase' : 'decrease'}`}>{isIncrease ? '＋' : '−'}</div><div className="movement-main"><div className="movement-topline"><div><span className={`movement-type movement-${movement.movementType.toLowerCase()}`}>{movementLabels[movement.movementType]}</span><b>{movement.partCode}</b></div><time dateTime={movement.createdAt}>{formatDate(movement.createdAt)}</time></div><p className="movement-reason">{movement.reason}</p>{movement.note && <p className="movement-note">Ghi chú: {movement.note}</p>}<div className="movement-meta"><span>Thực hiện bởi <b>{movement.actorDisplayName || `#${movement.actorId}`}</b></span>{movement.repairOrderId && <span>Phiếu sửa chữa <b>#{movement.repairOrderId}</b></span>}</div></div><div className="movement-balance"><b className={isIncrease ? 'positive' : 'negative'}>{shownDelta}</b><small>{formatQuantity(movement.quantityBefore)} → {formatQuantity(movement.quantityAfter)}</small></div></article>;
 }
 
 function formatDate(value: string) {

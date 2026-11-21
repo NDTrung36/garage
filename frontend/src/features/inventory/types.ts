@@ -30,3 +30,19 @@ export const movementLabels: Record<MovementType, string> = {
   ISSUE: 'Xuất cho phiếu',
   RETURN: 'Hoàn phụ tùng',
 };
+
+export function formatQuantity(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '0';
+  const str = String(value).trim();
+  const sign = str.startsWith('-') ? '-' : str.startsWith('+') ? '+' : '';
+  const clean = str.replace(/^[+-]/, '');
+  if (!clean.includes('.')) {
+    return `${sign}${clean}`;
+  }
+  const [intPart, decPart] = clean.split('.');
+  const trimmedDec = decPart.replace(/0+$/, '');
+  if (!trimmedDec) {
+    return `${sign}${intPart}`;
+  }
+  return `${sign}${intPart}.${trimmedDec}`;
+}

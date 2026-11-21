@@ -34,7 +34,7 @@ Dev server ở `http://localhost:5173`, backend dự kiến ở `http://localhos
    mvn spring-boot:run '-Dspring-boot.run.arguments=--server.address=127.0.0.1'
    ```
 
-3. Từ `frontend/` trong terminal khác, cài Chromium và chạy test. Playwright mở Vite ở `127.0.0.1:5184`; proxy chỉ trỏ tới port backend test đã chọn.
+3. Từ `frontend/` trong terminal khác, cài Chromium và chạy test. Playwright mở Vite ở `127.0.0.1:5184` mặc định. Đặt `E2E_FRONTEND_PORT` nếu cổng này đang bận. Proxy trỏ tới port backend test đã chọn.
 
    ```powershell
    npm ci
@@ -47,6 +47,8 @@ Dev server ở `http://localhost:5173`, backend dự kiến ở `http://localhos
    ```
 
 Test xác minh tài khoản Admin mới và danh mục, phiếu, hóa đơn trống trước khi tạo fixture. Admin tạo Staff, dịch vụ, phụ tùng và nhập tồn qua API thật. Khách tạo lịch online qua `POST /api/public/bookings`; Staff thao tác trong Chromium. Playwright chỉ ngắt phản hồi sau khi backend đã commit ở ca mất kết nối. Xem [bằng chứng SC-14](../docs/plans/repair-intake-handoff.md#kết-quả-sc-14) để biết các ca đã chạy.
+
+Để chạy ca đánh dấu không đến trên backend thật, áp dụng [fixture lịch quá giờ](e2e/fixtures/past-booking.sql) trên DB browser dùng một lần sau khi backend chạy Flyway, rồi đặt `$env:E2E_PAST_BOOKING_DATE = '2020-02-01'` trước khi gọi Playwright. Bộ test `staff-booking-management.spec.ts` dùng Chromium với API giả lập cho lỗi mạng, tài khoản đổi trong cùng tab và biên giờ kết thúc.
 
 Sau mỗi lượt, dừng backend test và xóa database browser dùng một lần để dọn toàn bộ fixture, kể cả khi test thất bại. Dùng database mới cho lượt tiếp theo. Kết quả Playwright nằm trong thư mục cache cục bộ của repo.
 

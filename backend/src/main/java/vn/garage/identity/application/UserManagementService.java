@@ -94,8 +94,8 @@ public class UserManagementService {
         String v = value.trim().toLowerCase(Locale.ROOT);
         if (!v.matches("[a-z0-9._-]{3,100}")) throw new IllegalArgumentException("INVALID_USERNAME"); return v;
     }
-    private static void validatePassword(String value) {
-        if (value == null || value.length() < 12 || value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw new IllegalArgumentException("INVALID_PASSWORD");
+    public static void validatePassword(String value) {
+        if (value == null || value.length() < 6 || value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw new IllegalArgumentException("INVALID_PASSWORD");
     }
     private static void validateRole(String role) { if (!"ADMIN".equals(role) && !"STAFF".equals(role)) throw new IllegalArgumentException("INVALID_ROLE"); }
 }

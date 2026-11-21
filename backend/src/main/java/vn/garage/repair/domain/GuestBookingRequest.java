@@ -5,7 +5,8 @@ import vn.garage.customer.domain.ContactAndVehicle;
 
 public record GuestBookingRequest(String fullName, String phoneE164, String vehicleType,
                                   String plateDisplay, String plateNormalized, String brand, String model,
-                                  List<Long> serviceIds, long slotId, String note) {
+                                  List<Long> serviceIds, long slotId, String note,
+                                  BookingNotificationChannel notificationChannel) {
     public GuestBookingRequest {
         ContactAndVehicle contact = ContactAndVehicle.from(fullName, phoneE164, vehicleType,
                 plateDisplay, brand, model);
@@ -28,9 +29,15 @@ public record GuestBookingRequest(String fullName, String phoneE164, String vehi
 
     public static GuestBookingRequest create(String fullName, String phone, String vehicleType,
             String plate, String brand, String model, List<Long> serviceIds, long slotId, String note) {
+        return create(fullName, phone, vehicleType, plate, brand, model, serviceIds, slotId, note, null);
+    }
+
+    public static GuestBookingRequest create(String fullName, String phone, String vehicleType,
+            String plate, String brand, String model, List<Long> serviceIds, long slotId, String note,
+            BookingNotificationChannel notificationChannel) {
         String normalizedNote = note == null ? null : note.strip();
         if (normalizedNote != null && normalizedNote.isEmpty()) normalizedNote = null;
         return new GuestBookingRequest(fullName, phone, vehicleType, plate, null,
-                brand, model, serviceIds, slotId, normalizedNote);
+                brand, model, serviceIds, slotId, normalizedNote, notificationChannel);
     }
 }

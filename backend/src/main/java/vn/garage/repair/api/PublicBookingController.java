@@ -11,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.garage.repair.application.GuestBookingService;
 import vn.garage.repair.application.PublicBookingLookup;
+import vn.garage.repair.infrastructure.BookingNotificationConfiguration;
+import vn.garage.repair.domain.BookingNotificationChannel;
 import vn.garage.repair.domain.GuestBookingRequest;
 import vn.garage.support.idempotency.IdempotencyExecutor.InvalidIdempotencyKeyException;
 
@@ -22,9 +24,12 @@ public class PublicBookingController {
 
     private final GuestBookingService bookings;
     private final PublicBookingLookup lookups;
+    private final BookingNotificationConfiguration notificationConfiguration;
 
-    public PublicBookingController(GuestBookingService bookings, PublicBookingLookup lookups) {
+    public PublicBookingController(GuestBookingService bookings, PublicBookingLookup lookups,
+            BookingNotificationConfiguration notificationConfiguration) {
         this.bookings = bookings; this.lookups = lookups;
+        this.notificationConfiguration = notificationConfiguration;
     }
 
     @PostMapping("/bookings")
@@ -39,8 +44,14 @@ public class PublicBookingController {
         catch (NumberFormatException ex) { throw new IllegalArgumentException("INVALID_SLOT_ID"); }
         GuestBookingRequest request = GuestBookingRequest.create(body.contact().fullName(), body.contact().phone(),
                 body.vehicle().type(), body.vehicle().plateNumber(), body.vehicle().brand(), body.vehicle().model(),
-                serviceIds, slotId, body.note());
+                serviceIds, slotId, body.note(), parseChannel(body.notificationChannel()));
         return ResponseEntity.status(201).body(bookings.create(request, key));
+    }
+
+    @GetMapping("/booking-notification-channels")
+    public ResponseEntity<BookingNotificationChannels> notificationChannels() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new BookingNotificationChannels(notificationConfiguration.availableChannels()));
     }
 
     @PostMapping("/lookups")
@@ -57,6 +68,15 @@ public class PublicBookingController {
         return result;
     }
 
+    private static BookingNotificationChannel parseChannel(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return BookingNotificationChannel.valueOf(value);
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("INVALID_NOTIFICATION_CHANNEL");
+        }
+    }
+
     public record ContactBody(@NotBlank @Size(max = 100) String fullName,
                               @NotBlank @Size(max = 40) String phone) { }
     public record VehicleBody(@NotBlank String type, @NotBlank @Size(max = 40) String plateNumber,
@@ -64,7 +84,9 @@ public class PublicBookingController {
     public record CreateBookingBody(@jakarta.validation.constraints.NotNull @Valid ContactBody contact,
                                     @jakarta.validation.constraints.NotNull @Valid VehicleBody vehicle,
                                     @NotEmpty @Size(max = 50) List<@NotBlank String> serviceIds,
-                                    @NotBlank String slotId, @Size(max = 1000) String note) { }
+                                    @NotBlank String slotId, @Size(max = 1000) String note,
+                                    @Size(max = 10) String notificationChannel) { }
+    public record BookingNotificationChannels(List<BookingNotificationChannel> channels) { }
     public record LookupBody(String phone, String bookingCode,
                              @jakarta.validation.constraints.Min(0) Integer page,
                              @jakarta.validation.constraints.Min(1) Integer size) { }

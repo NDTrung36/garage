@@ -6,10 +6,21 @@ type SlotQuery = { vehicleType: VehicleType; date: string };
 type Availability = { query: SlotQuery; services: GarageService[]; slots: OpenSlot[]; error?: string };
 
 export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const [query, setQuery] = useState<SlotQuery>(() => ({ vehicleType: 'MOTORBIKE', date: garageDate() }));
+  const [query, setQuery] = useState<SlotQuery>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const typeParam = params.get('type');
+    const dateParam = params.get('date');
+    const validVehicleType = typeParam === 'CAR' ? 'CAR' : 'MOTORBIKE';
+    return {
+      vehicleType: validVehicleType,
+      date: dateParam || garageDate(),
+    };
+  });
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
-  const [slotId, setSlotId] = useState('');
+  const [slotId, setSlotId] = useState<string>(() => {
+    return new URLSearchParams(window.location.search).get('slotId') || '';
+  });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<BookingResult | null>(null);
@@ -81,10 +92,9 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
     } finally { setSubmitting(false); }
   }
 
-  if (result) return <main className="public-shell"><nav className="public-nav"><b>GARAGE WORKSHOP</b><button className="outline" onClick={() => onNavigate('/lookup')}>Tra cứu lịch</button></nav><section className="public-card success-card"><div className="success-icon">✓</div><p className="eyebrow">ĐẶT LỊCH THÀNH CÔNG</p><h1>Mã đặt lịch của bạn</h1><p className="booking-code">{result.bookingCode}</p><p>Hãy lưu mã này để tra cứu lịch hẹn.</p><button className="outline" onClick={() => { void navigator.clipboard.writeText(result.bookingCode).then(() => setCopied(true)).catch(() => setCopied(false)); }}>{copied ? 'Đã sao chép mã' : 'Sao chép mã'}</button><dl className="summary-list"><div><dt>Thời gian</dt><dd>{formatGarageTime(result.startsAt)}</dd></div><div><dt>Loại xe</dt><dd>{result.vehicleType === 'CAR' ? 'Ô tô' : 'Xe máy'}</dd></div><div><dt>Dịch vụ</dt><dd>{result.services.map((service) => service.name).join(', ')}</dd></div><div><dt>Giá tham khảo</dt><dd>{result.referenceTotal.toLocaleString('vi-VN')} ₫</dd></div></dl><button onClick={() => onNavigate('/lookup')}>Tra cứu lịch hẹn</button></section></main>;
+  if (result) return <main className="public-shell"><section className="public-card success-card"><div className="success-icon">✓</div><p className="eyebrow">ĐẶT LỊCH THÀNH CÔNG</p><h1>Mã đặt lịch của bạn</h1><p className="booking-code">{result.bookingCode}</p><p>Hãy lưu mã này để tra cứu lịch hẹn.</p><button className="outline" onClick={() => { void navigator.clipboard.writeText(result.bookingCode).then(() => setCopied(true)).catch(() => setCopied(false)); }}>{copied ? 'Đã sao chép mã' : 'Sao chép mã'}</button><dl className="summary-list"><div><dt>Thời gian</dt><dd>{formatGarageTime(result.startsAt)}</dd></div><div><dt>Loại xe</dt><dd>{result.vehicleType === 'CAR' ? 'Ô tô' : 'Xe máy'}</dd></div><div><dt>Dịch vụ</dt><dd>{result.services.map((service) => service.name).join(', ')}</dd></div><div><dt>Giá tham khảo</dt><dd>{result.referenceTotal.toLocaleString('vi-VN')} ₫</dd></div></dl><button onClick={() => onNavigate('/lookup')}>Tra cứu lịch hẹn</button></section></main>;
 
   return <main className="public-shell">
-    <nav className="public-nav"><button className="text-button" onClick={() => onNavigate('/')}>GARAGE WORKSHOP</button><button className="outline" onClick={() => onNavigate('/lookup')}>Tra cứu lịch</button></nav>
     <section className="public-intro"><p className="eyebrow">ĐẶT LỊCH SỬA XE</p><h1>Chọn lịch phù hợp với bạn</h1><p className="muted">Không cần tạo tài khoản. Chúng tôi dùng số điện thoại để lưu và tra cứu lịch hẹn.</p></section>
     <form className="public-card booking-form" onSubmit={submit}>
       <h2>1. Chọn xe, dịch vụ và thời gian</h2>

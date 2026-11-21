@@ -97,10 +97,10 @@ Transaction boundary nằm ở application service ngoài cùng, các service n�
 Các quy tắc cạnh tranh trên SQL Server:
 
 - Booking giữ shared range lock trên hàng garage_settings trước `UPDLOCK, HOLDLOCK` của slot. Các booking độc lập vẫn chạy đồng thời; lock shared ngăn schedule writer đổi cấu hình giữa lúc kiểm tra. Schedule writer lấy update lock settings trước slot theo thứ tự chung.
-- Khóa slot cụ thể bằng truy vấn `WITH (UPDLOCK, HOLDLOCK)` trong transaction trước khi đếm booking; mọi đường tạo, đổi và hủy booking phải tuân thủ cùng cơ chế.
+- Khóa slot cụ thể bằng truy vấn `WITH (UPDLOCK, HOLDLOCK)` trong transaction trước khi đếm booking; mọi đường tạo, đổi, hủy, đánh dấu không đến và check-in online phải tuân thủ cùng cơ chế.
 - Tìm/tạo customer bằng điều kiện equality trên unique index `customers.phone_normalized`, dùng `WITH (UPDLOCK, HOLDLOCK)` trước INSERT. Khóa được giữ đến hết transaction; không dựa vào thao tác “find rồi save” không khóa.
 - Dưới khóa slot, so khớp `plate_normalized_snapshot` trong các booking `CONFIRMED`, `CHECKED_IN`, `COMPLETED`, trước khi tạo hồ sơ mới hoặc kiểm tra capacity. Filtered unique index trong [ERD](erd.md) bảo vệ thêm ở DB; xung đột trả `409 BOOKING_CONFLICT` và không tiết lộ booking cũ. Đổi lịch cũng kiểm tra trùng ở slot đích.
-- Đổi lịch khóa slot cũ/mới theo ID tăng dần. Khóa các slot trước, sau đó khóa booking và đọc lại trạng thái/version; nếu booking đã đổi bởi request khác thì trả `409` và tải lại.
+- Đổi lịch khóa slot cũ/mới theo ID tăng dần. Hủy và đánh dấu không đến khóa slot hiện tại. Các thao tác giữ khóa slot trước khi khóa booking, sau đó đọc lại trạng thái/version. Nếu booking đã đổi hoặc thao tác khác thắng trước thì trả `409` và tải lại. Hủy/không đến giải phóng lượt tính sức chứa; check-in giữ lượt.
 - Không dùng `NOLOCK` cho tính sức chứa, số dư kho hoặc thanh toán.
 - Deadlock được rollback toàn bộ; retry tối đa hai lần cho lỗi deadlock, giữ nguyên idempotency key. Không retry mù lỗi dữ liệu hoặc lỗi nghiệp vụ.
 
@@ -188,7 +188,7 @@ Prefix `/api`. JSON UTF-8. Tên JSON dùng camelCase; tên cột DB dùng snake_
 | `GET /public/services` | vehicleType | Dịch vụ đang hoạt động, giá tham khảo |
 | `GET /public/slots` | date `YYYY-MM-DD`, vehicleType | Slot, giờ và remainingCapacity |
 | `POST /public/bookings` | `contact`, `vehicle`, `serviceIds`, `slotId`, `note`; `Idempotency-Key` UUID | `201`: bookingCode, status, thời gian, loại xe, dịch vụ và giá tham khảo |
-| `POST /public/lookups` | Đúng một trong `phone`/`bookingCode`; `page`, `size` | Page DTO public allowlist; tra mã tối đa một phần tử |
+| `POST /public/lookups` | Đúng một trong `phone`/`bookingCode`; `page`, `size` | Page DTO public allowlist. Tra mã tối đa một phần tử. Mã sai định dạng hoặc không tồn tại trả `200` và trang rỗng. |
 
 Ví dụ tạo booking:
 
@@ -234,6 +234,7 @@ Chỉ public services/slots/bookings/lookups và cơ chế lấy CSRF/login cầ
 | Danh mục | `GET/POST /admin/services`, `PATCH /admin/services/{id}`; `GET/POST /admin/parts`, `PATCH /admin/parts/{id}` |
 | Nhập/điều chỉnh kho | `POST /admin/stock-receipts`, `POST /admin/stock-adjustments` |
 | Sửa nhầm thu tiền | `POST /admin/invoices/{id}/reset-payment`, bắt buộc reason |
+| Báo cáo Admin | `GET /admin/reports?from={date}&through={date}&lowStockThreshold={quantity}` |
 | Cấu hình lịch | `GET/PUT /admin/schedule-settings`, `GET/POST /admin/closed-dates`, `DELETE /admin/closed-dates/{id}`, `GET /admin/slots`, `PATCH /admin/slots/{id}`, `POST /admin/schedule/regenerate` |
 
 `PUT /admin/schedule-settings` gửi `expectedVersion`, các thông số lịch và mảng `workingHours` gồm `dayOfWeek`, `opensAt` và `closesAt`. Ngày nghỉ dùng `date` và `reason`. POST thêm ngày nghỉ gửi `expectedSettingsVersion` trong JSON, DELETE nhận version này qua query. GET ngày nghỉ nhận `from` và `through`, đều tính cả ngày biên. GET slot Admin nhận `date` và `vehicleType`. PATCH slot gửi `expectedVersion`, `manualClosed` và `capacityOverride`, với `null` để bỏ sức chứa riêng. Trả `204` nếu thao tác bỏ override khiến slot không còn hợp mẫu và bị xóa.
@@ -241,6 +242,18 @@ Chỉ public services/slots/bookings/lookups và cơ chế lấy CSRF/login cầ
 Các path rút gọn trong một ô giữ nguyên prefix của path đầy đủ cùng hàng. Không hỗ trợ DELETE booking, invoice, movement hoặc danh mục có lịch sử. Thao tác danh mục dùng active=false khi ngừng sử dụng.
 
 Các lệnh PATCH/chuyển trạng thái gửi version hiện tại của đối tượng khi có optimistic locking; xung đột trả `409 STALE_VERSION`. UI tải lại trước khi cho sửa tiếp.
+
+Booking online dùng các lệnh quản lý sau. Endpoint nội bộ yêu cầu Staff/Admin, session và CSRF; actor lấy từ principal. Mọi lệnh yêu cầu `Idempotency-Key`, ghi cùng transaction với cập nhật booking và audit, tăng `version` một lần, trả `200` cùng `Cache-Control: no-store`. Booking WALK_IN hoặc booking không còn `CONFIRMED` không thể đổi/hủy/đánh dấu không đến.
+
+| Endpoint | Request | Quy tắc và kết quả |
+|---|---|---|
+| `POST /staff/bookings/{id}/reschedule` | `{expectedVersion,targetSlotId,reason?}` | `targetSlotId` là ID slot khác. Server khóa slot hiện tại và đích theo ID tăng dần, đọc lại booking sau khi khóa; kiểm tra loại xe, slot chưa đóng, lead time, giới hạn ngày, biển số trùng và sức chứa. `reason` tùy chọn, tối đa 500 ký tự sau trim. Lịch vẫn `CONFIRMED`, chuyển `slot_id`, tăng version. |
+| `POST /staff/bookings/{id}/cancel` | `{expectedVersion,reason}` | `reason` bắt buộc, tối đa 500 ký tự sau trim. Giữ `slot_id` để lưu lịch sử nhưng chuyển `CANCELLED`, do đó slot nhả chỗ. |
+| `POST /staff/bookings/{id}/no-show` | `{expectedVersion}` | Chỉ chạy khi giờ hiện tại theo `Asia/Ho_Chi_Minh` đã sau `ends_at`. Server ghi `status_reason=Khách không đến`, chuyển `NO_SHOW` và nhả chỗ. |
+
+Ba lệnh trả `{bookingId,bookingCode,bookingStatus,bookingVersion,slotId,startsAt,endsAt}`. Hai trường giờ dùng chuỗi ISO 8601 UTC và giữ nguyên khi replay. Audit dùng các action `BOOKING_RESCHEDULED`, `BOOKING_CANCELLED`, `BOOKING_NO_SHOW`, entity `BOOKING`; snapshot trước/sau chỉ gồm ID, mã lịch, trạng thái, slot, giờ và version, không có thông tin liên hệ/xe. Lý do được ghi vào `audit_logs.reason` và `bookings.status_reason` theo quy tắc trên.
+
+Các lỗi nghiệp vụ trả `409`: `STALE_VERSION`, `BOOKING_STATE_CONFLICT`, `SLOT_UNAVAILABLE`, `SLOT_FULL`, `BOOKING_CONFLICT`, `NO_SHOW_TOO_EARLY` hoặc `IDEMPOTENCY_CONFLICT`. Thiếu/sai `Idempotency-Key` hoặc request không hợp lệ trả `400`; hết thời gian chờ khóa trả `503 REQUEST_IN_PROGRESS` kèm `Retry-After: 1`. Client giữ nguyên key và nội dung khi chưa biết server đã commit hay chưa.
 
 Hóa đơn nội bộ đã triển khai với hợp đồng sau. Hai GET và hai POST thành công trả `Cache-Control: no-store`.
 

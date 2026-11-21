@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
 import type { Part } from '../part/types';
+import { formatQuantity } from '../inventory/types';
 import { useStockCommand } from '../inventory/useStockCommand';
 import { RepairPartIssueForm } from './RepairPartIssueForm';
 import { RepairPartPriceForm } from './RepairPartPriceForm';
@@ -113,7 +114,7 @@ export function RepairPartsPanel({ detail, issueParts, partsError, partsLoading,
     {partsError && !readOnly && <div className="inventory-error-panel" role="alert"><span>{partsError}</span><button className="outline" onClick={() => void onRefreshParts().catch(() => {})}>Tải lại danh mục</button></div>}
     <div className="repair-part-items">
       {detail.partItems.length === 0 ? <div className="inventory-empty"><b>Chưa có phụ tùng trên phiếu</b><span>Khi xuất phụ tùng, hệ thống sẽ lưu snapshot giá vào phiếu này.</span></div> : detail.partItems.map((item) => <article className="repair-part-item" key={item.id}>
-        <div className="repair-part-item-icon">▧</div><div className="repair-part-item-main"><div className="repair-part-item-title"><b>{item.description}</b><span className={isZero(item.quantity) ? 'repair-quantity-zero' : 'repair-quantity'}>{isZero(item.quantity) ? 'Đã hoàn hết · ' : ''}{item.quantity} {item.unit}</span></div><div className="repair-part-price-line"><span>Đơn giá snapshot <b>{formatMoney(item.unitPrice)}</b></span><span>Thành tiền <b>{formatMoney(item.lineTotal)}</b></span></div></div>{!readOnly && <button className="text-button" disabled={locked} onClick={() => { setPriceNotice(''); setPriceItemId(item.id); }}>Sửa giá</button>}
+        <div className="repair-part-item-icon">▧</div><div className="repair-part-item-main"><div className="repair-part-item-title"><b>{item.description}</b><span className={isZero(item.quantity) ? 'repair-quantity-zero' : 'repair-quantity'}>{isZero(item.quantity) ? 'Đã hoàn hết · ' : ''}{formatQuantity(item.quantity)} {item.unit}</span></div><div className="repair-part-price-line"><span>Đơn giá snapshot <b>{formatMoney(item.unitPrice)}</b></span><span>Thành tiền <b>{formatMoney(item.lineTotal)}</b></span></div></div>{!readOnly && <button className="text-button" disabled={locked} onClick={() => { setPriceNotice(''); setPriceItemId(item.id); }}>Sửa giá</button>}
       </article>)}
     </div>
     <div className="repair-part-sum"><span>Tổng phụ tùng</span><b>{formatMoney(detail.totals.partAmount)}</b></div>
@@ -121,7 +122,7 @@ export function RepairPartsPanel({ detail, issueParts, partsError, partsLoading,
     {!readOnly && priceItemId && detail.partItems.find((item) => item.id === priceItemId) && <RepairPartPriceForm key={`${priceItemId}-${detail.orderVersion}-${priceAttempt?.confirmedVersion ?? ''}`} item={detail.partItems.find((item) => item.id === priceItemId) as RepairPartItem} orderVersion={detail.orderVersion} disabled={readOnly || priceBusy || unresolved} initialPrice={priceAttempt?.unitPrice == null ? undefined : String(priceAttempt.unitPrice)} initialReason={priceAttempt?.reason} confirmRetry={priceAttempt?.confirmedVersion != null} onSave={savePrice} onCancel={() => setPriceItemId(null)} />}
     <details className="repair-issue-history"><summary>Lịch sử xuất và hoàn · {detail.returnableIssues.length} lần xuất</summary>{detail.returnableIssues.length ? <div className="repair-issue-list">{detail.returnableIssues.map((issue: ReturnableIssue) => {
       const part = issueItemById.get(issue.repairItemId);
-      return <div key={issue.id}><span><b>#{issue.id}</b> · {part?.description ?? `Phụ tùng #${issue.partId}`} · {formatTime(issue.createdAt)}</span><span>Đã xuất {issue.issuedQuantity} · Còn hoàn {issue.remainingQuantity}</span></div>;
+      return <div key={issue.id}><span><b>#{issue.id}</b> · {part?.description ?? `Phụ tùng #${issue.partId}`} · {formatTime(issue.createdAt)}</span><span>Đã xuất {formatQuantity(issue.issuedQuantity)} · Còn hoàn {formatQuantity(issue.remainingQuantity)}</span></div>;
     })}</div> : <p className="repair-form-hint">Chưa có lần xuất phụ tùng trên phiếu.</p>}</details>
   </section>;
 }

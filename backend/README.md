@@ -2,7 +2,7 @@
 
 ## Identity MVP
 
-Bootstrap Admin lần đầu bằng cách bật `BOOTSTRAP_ADMIN_ENABLED=true` và cung cấp `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_DISPLAY_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` qua environment. Bootstrap chỉ tạo user khi bảng `users` rỗng; tắt biến sau lần khởi tạo. Mật khẩu dài tối thiểu 12 ký tự, không quá 72 byte UTF-8. Không ghi credentials vào file được commit.
+Bootstrap Admin lần đầu bằng cách bật `BOOTSTRAP_ADMIN_ENABLED=true` và cung cấp `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_DISPLAY_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` qua environment. Bootstrap chỉ tạo user khi bảng `users` rỗng; tắt biến sau lần khởi tạo. Mật khẩu dài tối thiểu 6 ký tự, không quá 72 byte UTF-8. Không ghi credentials vào file được commit.
 
 Cookie session hết hạn sau 30 phút không hoạt động. Khi triển khai HTTPS, đặt `SESSION_COOKIE_SECURE=true`. Frontend và API cần cùng origin qua reverse proxy. Test/local có thể để false khi dùng HTTP.
 
@@ -46,6 +46,14 @@ mvn spring-boot:run
 `trustServerCertificate=true` chỉ dùng local với chứng thư tự ký. Production dùng chứng thư hợp lệ và giữ `trustServerCertificate=false` như cấu hình mặc định. Không commit mật khẩu; `.env.example` chỉ mô tả biến, Spring Boot không tự đọc file này.
 
 Tài khoản chạy migration cần quyền tạo/sửa schema. Khi deploy thực tế nên tách tài khoản migration và tài khoản ứng dụng; tài khoản ứng dụng không cần quyền quản trị server.
+
+Sau khi Flyway tạo bảng, nếu danh mục local còn trống, chạy [seed-local-services.sql](scripts/seed-local-services.sql) trên chính database local mà backend đang kết nối. Script thêm một dịch vụ mẫu cho mỗi loại xe và giữ nguyên danh mục đã có. Ví dụ chạy từ thư mục `backend` với `sqlcmd` dùng Windows Authentication:
+
+```powershell
+sqlcmd -S localhost,1433 -d garage -E -C -b -f 65001 -i scripts/seed-local-services.sql
+```
+
+Môi trường thật cần Admin tạo dịch vụ và giá tham khảo thực tế qua `POST /api/admin/services`. Đặt lịch luôn yêu cầu ít nhất một dịch vụ đang hoạt động, phù hợp loại xe.
 
 ## Build
 

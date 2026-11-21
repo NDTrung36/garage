@@ -15,6 +15,7 @@ import vn.garage.repair.application.RepairPartCommands;
 import vn.garage.repair.application.RepairCompletionService;
 import vn.garage.repair.application.RepairOrderService;
 import vn.garage.repair.application.StaffBookingQuery;
+import vn.garage.repair.application.StaffBookingCommands;
 import vn.garage.repair.application.VehicleIntakeService;
 import vn.garage.repair.domain.RepairPartRepository;
 import vn.garage.repair.domain.RepairTotals;
@@ -69,6 +70,29 @@ public class RepairErrors {
 
     @ExceptionHandler(VehicleIntakeService.StaleBookingVersion.class)
     ResponseEntity<ErrorBody> staleBookingVersion() { return error(409, "STALE_VERSION", "Lịch hẹn đã thay đổi. Hãy tải lại trước khi tiếp nhận."); }
+
+    @ExceptionHandler(StaffBookingCommands.BookingNotFound.class)
+    ResponseEntity<ErrorBody> managedBookingNotFound() { return error(404, "BOOKING_NOT_FOUND", "Không tìm thấy lịch hẹn."); }
+
+    @ExceptionHandler(StaffBookingCommands.BookingStateConflict.class)
+    ResponseEntity<ErrorBody> managedBookingStateConflict(StaffBookingCommands.BookingStateConflict failure) {
+        return error(409, failure.code(), "Lịch hẹn không còn ở trạng thái có thể thao tác.");
+    }
+
+    @ExceptionHandler(StaffBookingCommands.StaleBookingVersion.class)
+    ResponseEntity<ErrorBody> managedBookingStale() { return error(409, "STALE_VERSION", "Lịch hẹn đã thay đổi. Hãy tải lại trước khi tiếp tục."); }
+
+    @ExceptionHandler(StaffBookingCommands.BookingConflict.class)
+    ResponseEntity<ErrorBody> managedBookingConflict() { return error(409, "BOOKING_CONFLICT", "Xe đã có lịch hẹn trong khung giờ này."); }
+
+    @ExceptionHandler(StaffBookingCommands.SlotUnavailable.class)
+    ResponseEntity<ErrorBody> managedSlotUnavailable() { return error(409, "SLOT_UNAVAILABLE", "Khung giờ đã chọn không còn phù hợp."); }
+
+    @ExceptionHandler(StaffBookingCommands.SlotFull.class)
+    ResponseEntity<ErrorBody> managedSlotFull() { return error(409, "SLOT_FULL", "Khung giờ đã hết chỗ."); }
+
+    @ExceptionHandler(StaffBookingCommands.NoShowTooEarly.class)
+    ResponseEntity<ErrorBody> noShowTooEarly() { return error(409, "NO_SHOW_TOO_EARLY", "Chỉ ghi nhận khách không đến sau khi khung giờ kết thúc."); }
 
     @ExceptionHandler(VehicleIntakeService.RepairInvariantViolation.class)
     ResponseEntity<ErrorBody> repairInvariantViolation() { return error(500, "REPAIR_DATA_INCONSISTENT", "Dữ liệu phiếu sửa chữa không nhất quán."); }

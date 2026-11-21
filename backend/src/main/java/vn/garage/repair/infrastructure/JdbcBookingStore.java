@@ -43,6 +43,33 @@ public class JdbcBookingStore implements BookingStore {
     }
 
     @Override
+    public Optional<ManagedBooking> lockForManagement(long bookingId) {
+        List<ManagedBooking> rows = db.query("""
+                SELECT id,code,source,status,slot_id,version,vehicle_type_snapshot,
+                       plate_normalized_snapshot,contact_name_snapshot,plate_snapshot
+                FROM dbo.bookings WITH (UPDLOCK,HOLDLOCK,INDEX(PK_bookings))
+                WHERE id=?
+                """, (rs, row) -> new ManagedBooking(rs.getLong("id"), rs.getString("code"),
+                rs.getString("source"), BookingStatus.valueOf(rs.getString("status")),
+                rs.getObject("slot_id", Long.class), rs.getLong("version"),
+                rs.getString("vehicle_type_snapshot"), rs.getString("plate_normalized_snapshot"),
+                rs.getString("contact_name_snapshot"), rs.getString("plate_snapshot")), bookingId);
+        return rows.stream().findFirst();
+    }
+
+    @Override
+    public boolean updateManagement(long bookingId, BookingStatus expectedStatus, long expectedVersion,
+                                    Long slotId, BookingStatus status, String reason,
+                                    OffsetDateTime updatedAt) {
+        return db.update("""
+                UPDATE dbo.bookings
+                SET slot_id=?,status=?,status_reason=?,version=version+1,updated_at=?
+                WHERE id=? AND status=? AND version=?
+                """, slotId, status.name(), reason, updatedAt, bookingId,
+                expectedStatus.name(), expectedVersion) == 1;
+    }
+
+    @Override
     public boolean markCheckedIn(long bookingId, long expectedVersion, OffsetDateTime updatedAt) {
         return db.update("""
                 UPDATE dbo.bookings SET status='CHECKED_IN',version=version+1,updated_at=?

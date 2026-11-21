@@ -6,6 +6,7 @@ import {
   readIntakeDraft, repairOrderPath, type BookingStatus, type StaffBooking, type StaffBookingPage,
 } from './intakeApi';
 import { IntakeFields } from './WalkInForm';
+import { BookingManagementForm, listPendingManagement, type BookingAction } from './BookingManagementForm';
 
 type StatusFilter = BookingStatus | '';
 type Filters = { date: string; status: StatusFilter; page: number };
@@ -28,13 +29,21 @@ function bookingTime(booking: StaffBooking) {
   return time ? formatGarageTime(time) : '—';
 }
 
-export function IntakePage({ onNavigate }: PageProps) {
+const actionLabels = { reschedule: 'Đổi lịch', cancel: 'Hủy lịch', 'no-show': 'Không đến' };
+
+export function IntakePage({ onNavigate, userId }: PageProps & { userId: string }) {
   const [filters, setFilters] = useState(initialFilters);
   const [list, setList] = useState<StaffBookingPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [selected, setSelected] = useState<StaffBooking | null>(null);
+  const [selectedAction, setSelectedAction] = useState<{
+    booking: ReturnType<typeof listPendingManagement>[number]['booking']; action: BookingAction
+  } | null>(null);
+  const [pending, setPending] = useState(() => listPendingManagement(userId));
+  const [now, setNow] = useState(Date.now);
+  const [actionNotice, setActionNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -52,11 +61,27 @@ export function IntakePage({ onNavigate }: PageProps) {
     return () => controller.abort();
   }, [filters, reload]);
 
+  useEffect(() => {
+    const nextEnd = Math.min(...(list?.items ?? [])
+      .filter(item => item.source === 'ONLINE' && item.status === 'CONFIRMED' && item.endsAt)
+      .map(item => Date.parse(item.endsAt!)).filter(end => end >= now));
+    if (!Number.isFinite(nextEnd)) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(2_147_483_647, Math.max(1, nextEnd - Date.now() + 1)));
+    return () => window.clearTimeout(timer);
+  }, [list, now]);
+
+  function openManagement(booking: NonNullable<typeof selectedAction>['booking'], action: BookingAction) {
+    setSelected(null);
+    setActionNotice('');
+    setSelectedAction({ booking, action });
+  }
+
   function updateFilters(next: Filters) {
     if (busy) return;
     const query = new URLSearchParams({ date: next.date, status: next.status, page: String(next.page) });
     history.replaceState(history.state, '', `/staff/bookings?${query}`);
     setSelected(null);
+    setSelectedAction(null);
     setList(null);
     setLoading(true);
     setFilters(next);
@@ -77,8 +102,27 @@ export function IntakePage({ onNavigate }: PageProps) {
       </select></label>
       <button className="outline" disabled={loading || busy} onClick={() => setReload((value) => value + 1)}>Làm mới lịch</button>
     </div>
+    {pending.length > 0 && <section className="card intake-card" aria-label="Yêu cầu quản lý lịch đang chờ">
+      <h2>Yêu cầu quản lý lịch đang chờ</h2>
+      {pending.map(entry => <button key={entry.key} type="button" className="outline" disabled={busy || !!selectedAction}
+        onClick={() => openManagement(entry.booking, entry.action)}>
+        Đối soát {entry.booking.code} · {actionLabels[entry.action]}
+      </button>)}
+    </section>}
     {selected && <CheckInForm key={selected.id} initialBooking={selected} date={filters.date} onNavigate={onNavigate}
       onCancel={() => setSelected(null)} onBusy={setBusy} onRefreshList={() => setReload((value) => value + 1)} />}
+    {selectedAction && <BookingManagementForm key={`${selectedAction.booking.id}:${selectedAction.action}`}
+      userId={userId} booking={selectedAction.booking} action={selectedAction.action}
+      onPendingChange={() => setPending(listPendingManagement(userId))}
+      onClose={() => setSelectedAction(null)}
+      onRefresh={(message) => { setActionNotice(message ?? ''); setSelectedAction(null); setReload((value) => value + 1); }}
+      onChanged={(result) => {
+        const verb = selectedAction.action === 'reschedule' ? 'đã đổi lịch' : selectedAction.action === 'cancel' ? 'đã hủy lịch' : 'đã đánh dấu không đến';
+        setActionNotice(`Lịch ${result.bookingCode} ${verb}.`);
+        setSelectedAction(null);
+        setReload((value) => value + 1);
+      }} />}
+    {actionNotice && <p className="notice" role="status">{actionNotice}</p>}
     <div className="card table-wrap intake-list" aria-busy={loading}>
       {loading ? <p role="status" className="muted">Đang tải lịch tiếp nhận…</p>
         : error ? <div className="intake-feedback" role="alert">{error} <button className="outline" onClick={() => setReload((value) => value + 1)}>Thử tải lại</button></div>
@@ -92,8 +136,18 @@ export function IntakePage({ onNavigate }: PageProps) {
               <td><b>{booking.plate}</b><small>{booking.vehicleType === 'CAR' ? 'Ô tô' : 'Xe máy'} {booking.brand} {booking.model}</small></td>
               <td>{booking.requestedServices.map((service) => service.name).join(', ') || '—'}</td>
               <td><span className={`status status-${booking.status.toLowerCase()}`}>{bookingStatuses[booking.status]}</span></td>
-              <td>{booking.status === 'CONFIRMED' ? <button type="button" className="outline" disabled={busy}
-                onClick={() => setSelected(booking)}>Tiếp nhận</button>
+              <td>{booking.status === 'CONFIRMED' ? <div className="booking-row-actions">
+                <button type="button" className="outline" disabled={busy}
+                  onClick={() => { setActionNotice(''); setSelectedAction(null); setSelected(booking); }}>Tiếp nhận</button>
+                {booking.source === 'ONLINE' && <>
+                  <button type="button" className="outline" disabled={busy}
+                    onClick={() => openManagement(booking, 'reschedule')}>Đổi lịch</button>
+                  <button type="button" className="outline" disabled={busy}
+                    onClick={() => openManagement(booking, 'cancel')}>Hủy lịch</button>
+                  {booking.endsAt && now > Date.parse(booking.endsAt) && <button type="button" className="outline" disabled={busy}
+                    onClick={() => openManagement(booking, 'no-show')}>Không đến</button>}
+                </>}
+              </div>
                 : (booking.status === 'CHECKED_IN' || booking.status === 'COMPLETED') && booking.repairOrderId
                   ? <button type="button" className="outline" onClick={() => onNavigate(repairOrderPath(booking.repairOrderId!))}>Mở phiếu</button> : '—'}</td>
             </tr>

@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { createPart, listParts, updatePart } from './api';
 import { PartForm } from './PartForm';
+import { formatQuantity } from '../inventory/types';
 import type { Part, PartFilters, PartPageData, PartPayload } from './types';
 
 type Props = { admin: boolean };
-const emptyPage: PartPageData = { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
+const emptyPage: PartPageData = { items: [], page: 0, size: 7, totalElements: 0, totalPages: 0 };
 
 export function PartsPage({ admin }: Props) {
-  const [filters, setFilters] = useState<PartFilters>({ page: 0, size: 20, q: '', active: '', vehicleType: '' });
+  const [filters, setFilters] = useState<PartFilters>({ page: 0, size: 7, q: '', active: '', vehicleType: '' });
   const [search, setSearch] = useState('');
   const [data, setData] = useState<PartPageData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,7 +66,7 @@ export function PartsPage({ admin }: Props) {
       <div className="inventory-table-title"><div><h2>Phụ tùng</h2><span>{page.totalElements} mặt hàng</span></div><button className="outline" onClick={() => void refresh()} disabled={loading}>Làm mới</button></div>
       {loading && <div className="inventory-loading" role="status">Đang tải danh mục…</div>}
       {!loading && !error && page.items.length === 0 && <div className="inventory-empty"><b>Chưa có phụ tùng phù hợp</b><span>Thử đổi bộ lọc hoặc tìm bằng từ khóa khác.</span></div>}
-      {page.items.length > 0 && <div className="inventory-overflow"><table className="inventory-table"><thead><tr><th>Phụ tùng</th><th>Loại xe</th><th>Tồn hiện tại</th><th>Giá tham khảo</th><th>Trạng thái</th>{admin && <th />}</tr></thead><tbody>{page.items.map((part) => <tr key={part.id}><td><b>{part.name}</b><small>{part.code} · {part.unit}</small></td><td>{vehicleLabel(part.vehicleType)}</td><td className="stock-cell">{part.stockQuantity} <small>{part.unit}</small></td><td>{part.referencePrice.toLocaleString('vi-VN')} ₫</td><td><span className={`part-status ${part.active ? 'active' : 'inactive'}`}>{part.active ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}</span></td>{admin && <td><button className="text-button" onClick={() => setEditing(part)}>Sửa</button></td>}</tr>)}</tbody></table></div>}
+      {page.items.length > 0 && <div className="inventory-overflow"><table className="inventory-table"><thead><tr><th>Phụ tùng</th><th>Loại xe</th><th>Tồn kho</th><th>Giá tham khảo</th><th>Trạng thái</th>{admin && <th />}</tr></thead><tbody>{page.items.map((part) => <tr key={part.id}><td><b>{part.name}</b><small>{part.code} · {part.unit}</small></td><td>{vehicleLabel(part.vehicleType)}</td><td className="stock-cell">{formatQuantity(part.stockQuantity)} <small>{part.unit}</small></td><td>{part.referencePrice.toLocaleString('vi-VN')} ₫</td><td><span className={`part-status ${part.active ? 'active' : 'inactive'}`}>{part.active ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}</span></td>{admin && <td><button className="text-button" onClick={() => setEditing(part)}>Sửa</button></td>}</tr>)}</tbody></table></div>}
       <div className="inventory-pager"><span>Trang {page.totalPages === 0 ? 0 : page.page + 1} / {page.totalPages}</span><button className="outline" disabled={loading || page.page <= 0} onClick={() => setFilters((value) => ({ ...value, page: value.page - 1 }))}>Trước</button><button className="outline" disabled={loading || page.page + 1 >= page.totalPages} onClick={() => setFilters((value) => ({ ...value, page: value.page + 1 }))}>Tiếp</button></div>
     </div>
     {editing !== undefined && <PartForm part={editing} busy={saving} onSave={save} onCancel={() => setEditing(undefined)} />}

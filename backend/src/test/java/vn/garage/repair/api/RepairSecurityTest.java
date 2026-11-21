@@ -26,6 +26,7 @@ import vn.garage.repair.application.RepairCompletionService;
 import vn.garage.repair.application.RepairOrderQuery;
 import vn.garage.repair.application.RepairOrderService;
 import vn.garage.repair.application.StaffBookingQuery;
+import vn.garage.repair.application.StaffBookingCommands;
 import vn.garage.repair.application.VehicleIntakeService;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,14 +49,24 @@ class RepairSecurityTest {
     @MockitoBean RepairCompletionService completion;
     @MockitoBean StaffBookingQuery bookings;
     @MockitoBean VehicleIntakeService intake;
+    @MockitoBean StaffBookingCommands bookingCommands;
     @MockitoBean UserJpaRepository users;
 
     @Test void guestCannotReadOrWriteInternalIntakeAndRepair() throws Exception {
         mvc.perform(get(BOOKINGS).servletPath(BOOKINGS)).andExpect(status().isUnauthorized());
         mvc.perform(get(ORDERS).servletPath(ORDERS)).andExpect(status().isUnauthorized());
         mvc.perform(command(CHECK_IN).with(csrf().asHeader())).andExpect(status().isUnauthorized());
+        mvc.perform(post(BOOKINGS + "/8/reschedule").servletPath(BOOKINGS + "/8/reschedule")
+                .with(csrf().asHeader()).header("Idempotency-Key", "move-key").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedVersion\":0,\"targetSlotId\":\"12\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(post(BOOKINGS + "/8/cancel").servletPath(BOOKINGS + "/8/cancel")
+                .with(csrf().asHeader()).header("Idempotency-Key", "cancel-key").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedVersion\":0,\"reason\":\"Khách yêu cầu\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(post(BOOKINGS + "/8/no-show").servletPath(BOOKINGS + "/8/no-show")
+                .with(csrf().asHeader()).header("Idempotency-Key", "no-show-key").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedVersion\":0}")).andExpect(status().isUnauthorized());
         mvc.perform(command(COMPLETE).with(csrf().asHeader())).andExpect(status().isUnauthorized());
-        verifyNoInteractions(orders, bookings, completion, edits, intake);
+        verifyNoInteractions(orders, bookings, completion, edits, intake, bookingCommands);
     }
 
     @Test void bothRolesReadAndWriteOnlyWithCsrf() throws Exception {
@@ -82,7 +93,7 @@ class RepairSecurityTest {
                 .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
         assertTrue(stale.isInvalid());
         verify(users).findById(41L);
-        verifyNoInteractions(orders, bookings, completion, edits, intake);
+        verifyNoInteractions(orders, bookings, completion, edits, intake, bookingCommands);
     }
 
     private MockHttpSession session(long id, String role, long storedVersion) {

@@ -8,6 +8,13 @@ import vn.garage.identity.infrastructure.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 class UserManagementServiceTest {
+    @Test void passwordRequiresSixCharactersAndAtMost72Utf8Bytes() {
+        assertDoesNotThrow(() -> UserManagementService.validatePassword("123456"));
+        assertThrows(IllegalArgumentException.class, () -> UserManagementService.validatePassword("12345"));
+        assertDoesNotThrow(() -> UserManagementService.validatePassword("é".repeat(36)));
+        assertThrows(IllegalArgumentException.class, () -> UserManagementService.validatePassword("é".repeat(37)));
+    }
+
     @Test void normalizesUsernameUsingRootLocale() {
         assertEquals("garage.admin-1", UserManagementService.normalizeUsername("  GARAGE.Admin-1  "));
     }

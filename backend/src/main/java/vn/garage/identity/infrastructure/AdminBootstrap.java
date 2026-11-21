@@ -25,8 +25,9 @@ public class AdminBootstrap implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (!enabled) return;
         String normalized = UserManagementService.normalizeUsername(username);
-        if (displayName.isBlank() || displayName.length()>100 || password.length()<12 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)
+        if (displayName.isBlank() || displayName.length() > 100)
             throw new IllegalStateException("Invalid bootstrap admin configuration");
+        UserManagementService.validatePassword(password);
         if (users.lockAndCountUsers() != 0) return;
         users.saveAndFlush(UserEntity.create(normalized, encoder.encode(password), displayName.trim(), "ADMIN"));
     }

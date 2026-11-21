@@ -83,8 +83,10 @@ Số điện thoại là khóa gom hồ sơ trong MVP. Người dùng chung mộ
 - Giờ bắt đầu phải cách hiện tại ít nhất 60 phút, và ngày hẹn không quá 14 ngày tính theo ngày tại garage.
 - Một booking chiếm một chỗ, không phụ thuộc số dịch vụ. Slot là giờ tiếp nhận, không phải giờ hoàn tất.
 - Booking `CONFIRMED`, `CHECKED_IN`, `COMPLETED` vẫn được tính trong số lượt đã nhận của slot; chỉ `CANCELLED`, `NO_SHOW` không chiếm chỗ.
-- Staff đổi lịch chỉ khi booking còn `CONFIRMED`; phải thỏa các quy tắc giờ, ngày và sức chứa như booking mới. MVP không có quyền vượt sức chứa.
-- `NO_SHOW` chỉ được ghi nhận sau khi giờ kết thúc slot đã qua; không tự động đánh dấu không đến.
+- Staff chỉ đổi lịch hoặc hủy booking online còn `CONFIRMED`. Đổi lịch phải chọn slot khác, thỏa quy tắc giờ/ngày/loại xe/công suất như booking mới; không có quyền vượt sức chứa. Ghi chú đổi lịch tùy chọn, lý do hủy bắt buộc (tối đa 500 ký tự sau khi trim). Không xóa booking khỏi lịch sử.
+- Hủy chuyển trạng thái sang `CANCELLED`; lịch cũ nhả chỗ. Không thể hủy sau khi booking đã được tiếp nhận.
+- `NO_SHOW` chỉ do Staff/Admin ghi nhận cho booking online `CONFIRMED` sau khi giờ kết thúc slot đã qua; không tự động đánh dấu. Hệ thống lưu lý do cố định `Khách không đến` và nhả chỗ.
+- Đổi lịch, hủy và không đến đều tăng version, lưu actor/lý do và snapshot audit trong cùng transaction. Lệnh ghi yêu cầu CSRF và `Idempotency-Key`; retry cùng key/nội dung trả lại kết quả cũ. Nếu check-in hoặc thao tác khác thắng trước, request dùng version/trạng thái cũ bị từ chối và không làm đổi lịch.
 - Admin được khóa slot chưa đến giờ để ngừng nhận thêm. Lịch đang có được giữ nguyên; giảm capacity dưới số chỗ đã dùng bị từ chối.
 - Thay đổi mẫu giờ làm chỉ tái tạo slot tương lai chưa có lịch; slot đã có lịch giữ nguyên, muốn chuyển phải do Staff thực hiện.
 - Sinh sẵn slot khi khởi động, mỗi ngày lúc 00:05 theo giờ garage và sau khi Admin sửa cấu hình. API đọc slot không sinh hoặc sửa dữ liệu; nếu ngày yêu cầu chưa được sinh do lỗi vận hành thì trả `503 SLOT_SCHEDULE_UNAVAILABLE`, không báo nhầm là hết chỗ.
@@ -172,6 +174,8 @@ Tra cứu được thiết kế công khai theo yêu cầu sản phẩm: ngườ
 
 ## 8. Yêu cầu kỹ thuật và vận hành
 
+Admin xem báo cáo theo khoảng ngày tối đa 366 ngày và tải một tệp CSV gồm kỳ báo cáo và hai bảng. Bảng Tổng quát gồm tổng lượt đặt và tiếp nhận, doanh thu theo ngày ghi nhận thanh toán, hóa đơn chưa thu phát hành trong kỳ, số phụ tùng tồn thấp và ngưỡng tồn đã chọn. Bảng Chi tiết gồm lượt đặt và tiếp nhận theo ngày/trạng thái/nguồn/loại xe, dịch vụ được yêu cầu nhiều nhất và phụ tùng đang có tồn không vượt ngưỡng, phân biệt qua cột Nhóm dữ liệu. Báo cáo chỉ đọc và dùng dữ liệu hiện có; không tạo snapshot hoặc thay đổi số liệu nghiệp vụ.
+
 - Java 21, Spring Boot, Maven; SQL Server 2022+; Flyway T-SQL; React + TypeScript + Vite.
 - Một backend, một database; chưa có Redis, queue hoặc microservices.
 - Session cookie cho Admin/Staff, hash mật khẩu, CSRF protection, HTTPS khi deploy và phân quyền backend.
@@ -192,7 +196,7 @@ Tra cứu được thiết kế công khai theo yêu cầu sản phẩm: ngườ
 | AC-04 | Nhiều request tranh chỗ cuối không vượt capacity; hết chỗ trả `409` |
 | AC-05 | Retry booking cùng khóa không tạo thêm lịch; lỗi rollback cả customer/xe vừa tạo |
 | AC-06 | Chặn giờ ngoài lịch làm, ngày nghỉ, thiếu lead time và quá 14 ngày |
-| AC-07 | Đổi/hủy/không đến cập nhật đúng chỗ; đổi thất bại giữ nguyên lịch cũ |
+| AC-07 | Đổi/hủy/không đến cập nhật đúng chỗ và ghi audit; slot đích đầy hoặc booking đã đổi thì từ chối, giữ lịch cũ; hủy cần lý do, no-show bị chặn trước khi slot kết thúc |
 | AC-08 | Tiếp nhận online/walk-in chỉ tạo một phiếu; guest không sửa được booking |
 | AC-09 | Công việc phát sinh không thay đổi danh sách dịch vụ đã yêu cầu |
 | AC-10 | Xuất/hoàn kho đồng thời không âm tồn hoặc hoàn quá; retry không ghi ledger lặp |

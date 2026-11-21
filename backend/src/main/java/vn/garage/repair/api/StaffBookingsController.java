@@ -1,5 +1,6 @@
 package vn.garage.repair.api;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.garage.identity.infrastructure.GaragePrincipal;
 import vn.garage.customer.domain.ContactAndVehicle;
 import vn.garage.repair.application.StaffBookingQuery;
+import vn.garage.repair.application.StaffBookingCommands;
 import vn.garage.repair.application.VehicleIntakeService;
 import vn.garage.support.idempotency.IdempotencyExecutor;
 
@@ -29,9 +31,10 @@ import vn.garage.support.idempotency.IdempotencyExecutor;
 public class StaffBookingsController {
     private final StaffBookingQuery query;
     private final VehicleIntakeService intake;
+    private final StaffBookingCommands commands;
 
-    public StaffBookingsController(StaffBookingQuery query, VehicleIntakeService intake) {
-        this.query = query; this.intake = intake;
+    public StaffBookingsController(StaffBookingQuery query, VehicleIntakeService intake, StaffBookingCommands commands) {
+        this.query = query; this.intake = intake; this.commands = commands;
     }
 
     @GetMapping("/api/staff/bookings")
@@ -41,6 +44,34 @@ public class StaffBookingsController {
                                   @RequestParam(required = false) Integer size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(query.list(date, status, page == null ? 0 : page, size == null ? 20 : size));
+    }
+
+    @PostMapping("/api/staff/bookings/{id}/reschedule")
+    public ResponseEntity<StaffBookingCommands.BookingManagementResult> reschedule(@PathVariable String id,
+            @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody RescheduleRequest request,
+            Authentication authentication) {
+        GaragePrincipal actor = (GaragePrincipal) authentication.getPrincipal();
+        var result = commands.reschedule(parseId(id), parseId(request.targetSlotId()), parseVersion(request.expectedVersion()),
+                request.reason(), key, actor.id());
+        return ResponseEntity.status(result.httpStatus()).cacheControl(CacheControl.noStore()).body(result.body());
+    }
+
+    @PostMapping("/api/staff/bookings/{id}/cancel")
+    public ResponseEntity<StaffBookingCommands.BookingManagementResult> cancel(@PathVariable String id,
+            @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody CancelRequest request,
+            Authentication authentication) {
+        GaragePrincipal actor = (GaragePrincipal) authentication.getPrincipal();
+        var result = commands.cancel(parseId(id), parseVersion(request.expectedVersion()), request.reason(), key, actor.id());
+        return ResponseEntity.status(result.httpStatus()).cacheControl(CacheControl.noStore()).body(result.body());
+    }
+
+    @PostMapping("/api/staff/bookings/{id}/no-show")
+    public ResponseEntity<StaffBookingCommands.BookingManagementResult> noShow(@PathVariable String id,
+            @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody NoShowRequest request,
+            Authentication authentication) {
+        GaragePrincipal actor = (GaragePrincipal) authentication.getPrincipal();
+        var result = commands.noShow(parseId(id), parseVersion(request.expectedVersion()), key, actor.id());
+        return ResponseEntity.status(result.httpStatus()).cacheControl(CacheControl.noStore()).body(result.body());
     }
 
     @PostMapping("/api/staff/bookings/{id}/check-in")
@@ -77,6 +108,19 @@ public class StaffBookingsController {
                                  @Min(0) Integer odometerKm,
                                  @Size(max = 2000) String conditionNotes,
                                  @Size(max = 2000) String internalNotes) { }
+
+    private static long parseVersion(JsonNode version) {
+        if (version == null || !version.isIntegralNumber() || !version.canConvertToLong() || version.longValue() < 0) {
+            throw new IllegalArgumentException("INVALID_INPUT");
+        }
+        return version.longValue();
+    }
+
+    public record RescheduleRequest(JsonNode expectedVersion,
+                                    @NotBlank @Size(max = 19) String targetSlotId,
+                                    String reason) { }
+    public record CancelRequest(JsonNode expectedVersion, @NotBlank String reason) { }
+    public record NoShowRequest(JsonNode expectedVersion) { }
 
     public record ContactRequest(@NotBlank @Size(min = 2, max = 100) String fullName,
                                  @NotBlank @Size(max = 40) String phone) { }

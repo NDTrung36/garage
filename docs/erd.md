@@ -307,6 +307,7 @@ Các bảng lịch hoạt động tạo dữ liệu slot qua application service
 - Code dạng `BK-` và 12 ký tự uppercase ngẫu nhiên từ alphabet không dễ nhầm; unique, retry sinh nếu va chạm. Mã là định danh tra cứu công khai, không phải thông tin xác thực.
 - Source `ONLINE` yêu cầu có slot; `WALK_IN` yêu cầu slot null và được Staff tạo.
 - Status: `CONFIRMED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `NO_SHOW`.
+- `status_reason` lưu lý do hủy bắt buộc, ghi chú đổi lịch tùy chọn hoặc lý do cố định `Khách không đến`; lệnh đổi/hủy/no-show chỉ áp dụng `ONLINE/CONFIRMED`, tăng version và ghi audit cùng transaction.
 - `created_by` FK users, null với guest. Khách/xe bắt buộc; slot nullable chỉ cho walk-in.
 - Snapshot được giữ nguyên dù Staff sửa hồ sơ customer/vehicle. Thời điểm hẹn online lấy từ slot; walk-in dùng `repair_orders.received_at`.
 - plate_normalized_snapshot bắt buộc, được backend tính từ plate_snapshot, không nhận giá trị chuẩn hóa do client tự khẳng định. Unique `(slot_id, plate_normalized_snapshot)` chỉ áp dụng cho slot khác null và trạng thái `CONFIRMED`, `CHECKED_IN`, `COMPLETED`; ngăn cùng xe chiếm hai chỗ kể cả khác customer/vehicle ID. Không giới hạn lịch sử của xe theo nhiều slot hoặc walk-in.

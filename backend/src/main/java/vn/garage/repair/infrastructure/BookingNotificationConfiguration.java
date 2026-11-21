@@ -1,0 +1,65 @@
+package vn.garage.repair.infrastructure;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Component;
+import vn.garage.repair.domain.BookingNotificationChannel;
+
+@Component
+public class BookingNotificationConfiguration {
+    private static final Logger LOGGER = LoggerFactory.getLogger(BookingNotificationConfiguration.class);
+    private final Environment environment;
+
+    public BookingNotificationConfiguration(Environment environment) {
+        this.environment = environment;
+    }
+
+    public List<BookingNotificationChannel> availableChannels() {
+        var channels = new ArrayList<BookingNotificationChannel>();
+        var sms = sms();
+        var zalo = zalo();
+        if (sms.available()) channels.add(BookingNotificationChannel.SMS);
+        else if (sms.enabled()) LOGGER.warn("SMS notifications are enabled but required eSMS settings are incomplete.");
+        if (zalo.available()) channels.add(BookingNotificationChannel.ZALO);
+        else if (zalo.enabled()) LOGGER.warn("Zalo notifications are enabled but required eSMS settings are incomplete.");
+        return List.copyOf(channels);
+    }
+
+    public ChannelSettings sms() {
+        return new ChannelSettings(enabled("garage.notifications.sms.enabled"),
+                value("garage.notifications.esms.api-key"), value("garage.notifications.esms.secret-key"),
+                value("garage.notifications.sms.brandname"), value("garage.notifications.sms.content"),
+                null, null, sandbox());
+    }
+
+    public ChannelSettings zalo() {
+        return new ChannelSettings(enabled("garage.notifications.zalo.enabled"),
+                value("garage.notifications.esms.api-key"), value("garage.notifications.esms.secret-key"),
+                null, null, value("garage.notifications.zalo.oaid"),
+                value("garage.notifications.zalo.template-id"), sandbox());
+    }
+
+    private boolean sandbox() {
+        return enabled("garage.notifications.esms.sandbox");
+    }
+
+    private boolean enabled(String key) {
+        return Boolean.parseBoolean(value(key));
+    }
+
+    private String value(String key) {
+        return environment.getProperty(key, "").trim();
+    }
+
+    public record ChannelSettings(boolean enabled, String apiKey, String secretKey, String brandname,
+                                  String smsContent, String oaId, String templateId, boolean sandbox) {
+        public boolean available() {
+            if (!enabled || apiKey.isBlank() || secretKey.isBlank()) return false;
+            return brandname != null && !brandname.isBlank() && smsContent != null && !smsContent.isBlank()
+                    || oaId != null && !oaId.isBlank() && templateId != null && !templateId.isBlank();
+        }
+    }
+}

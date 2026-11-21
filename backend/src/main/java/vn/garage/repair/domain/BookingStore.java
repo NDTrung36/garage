@@ -9,6 +9,16 @@ public interface BookingStore {
 
     Optional<LockedBooking> lockForCheckIn(long bookingId);
 
+    default Optional<ManagedBooking> lockForManagement(long bookingId) {
+        throw new UnsupportedOperationException("Booking management is not supported by this adapter");
+    }
+
+    default boolean updateManagement(long bookingId, BookingStatus expectedStatus, long expectedVersion,
+                                     Long slotId, BookingStatus status, String reason,
+                                     java.time.OffsetDateTime updatedAt) {
+        throw new UnsupportedOperationException("Booking management is not supported by this adapter");
+    }
+
     boolean markCheckedIn(long bookingId, long expectedVersion, OffsetDateTime updatedAt);
 
     boolean markCompleted(long bookingId, long expectedVersion, OffsetDateTime updatedAt);
@@ -34,6 +44,10 @@ public interface BookingStore {
 
     record LockedBooking(long id, String code, String source, BookingStatus status,
                          Long slotId, long version) { }
+
+    record ManagedBooking(long id, String code, String source, BookingStatus status,
+                          Long slotId, long version, String vehicleType,
+                          String normalizedPlate, String contactName, String plate) { }
 
     record RequestedService(String id, String name, long referencePrice) { }
 

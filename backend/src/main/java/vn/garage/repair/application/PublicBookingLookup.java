@@ -27,7 +27,7 @@ public class PublicBookingLookup {
         } else {
             String normalized = bookingCode.trim().toUpperCase(java.util.Locale.ROOT);
             if (!normalized.matches("BK-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}")) {
-                throw new IllegalArgumentException("INVALID_BOOKING_CODE");
+                return new LookupPage(List.of(), 0, 1, 0, 0);
             }
             data = bookings.byCode(normalized);
             page = 0; size = 1;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { RepairPartItem, ReturnableIssue } from './partApi';
+import { formatQuantity } from '../inventory/types';
 
 type Props = { issues: ReturnableIssue[]; partItems: RepairPartItem[]; disabled: boolean; onSubmit: (payload: { originalIssueId: string; quantity: string }) => boolean };
 const quantityPattern = /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/;
@@ -25,9 +26,9 @@ export function RepairPartReturnForm({ issues, partItems, disabled, onSubmit }: 
   return <form className="repair-stock-form" onSubmit={submit}>
     <label>Lần xuất gốc<select value={issueId} onChange={(event) => setIssueId(event.target.value)} required disabled={disabled || !returnable.length}><option value="">Chọn lần xuất cần hoàn</option>{returnable.map((issue) => {
       const part = partItems.find((item) => item.id === issue.repairItemId);
-      return <option key={issue.id} value={issue.id}>#{issue.id} · {part?.description ?? `Phụ tùng #${issue.partId}`} · còn {issue.remainingQuantity} {part?.unit ?? ''} · {formatTime(issue.createdAt)}</option>;
+      return <option key={issue.id} value={issue.id}>#{issue.id} · {part?.description ?? `Phụ tùng #${issue.partId}`} · còn {formatQuantity(issue.remainingQuantity)} {part?.unit ?? ''} · {formatTime(issue.createdAt)}</option>;
     })}</select></label>
-    {selected && <p className="repair-part-stock">Đã xuất {selected.issuedQuantity}<span>Còn được hoàn <b>{selected.remainingQuantity} {partItem?.unit ?? ''}</b></span></p>}
+    {selected && <p className="repair-part-stock">Đã xuất {formatQuantity(selected.issuedQuantity)}<span>Còn được hoàn <b>{formatQuantity(selected.remainingQuantity)} {partItem?.unit ?? ''}</b></span></p>}
     <label>Số lượng hoàn<input type="text" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} required disabled={disabled || !returnable.length} placeholder="Ví dụ: 0.250" /></label>
     {error && <p className="inventory-error" role="alert">{error}</p>}
     <button type="submit" className="outline" disabled={disabled || !returnable.length}>Hoàn phụ tùng</button>

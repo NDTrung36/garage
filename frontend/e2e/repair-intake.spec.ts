@@ -188,9 +188,113 @@ test('tiếp nhận online và tại gara, ghi công/vật tư, chốt phiếu v
         .toEqual([walkPath.split('/').at(-1)]);
     });
 
+    await test.step('Đổi lịch có retry cùng key sau mất phản hồi, rồi hủy lịch', async () => {
+      let date = '';
+      let choices: { id: string; remainingCapacity: number }[] = [];
+      for (let day = 1; day <= 10 && choices.length < 2; day++) {
+        date = garageDate(day);
+        const available = await json<{ id: string; remainingCapacity: number }[]>(
+          await guest.get(`/api/public/slots?date=${date}&vehicleType=CAR`));
+        choices = available.filter(value => value.remainingCapacity > 0);
+      }
+      expect(choices.length).toBeGreaterThanOrEqual(2);
+      let targetDate = '';
+      let targetSlotId = '';
+      for (let day = 1; day <= 10 && !targetSlotId; day++) {
+        const candidate = garageDate(day);
+        if (candidate === date) continue;
+        const slots = await json<{ id: string }[]>(await guest.get(`/api/public/slots?date=${candidate}&vehicleType=CAR`));
+        if (slots.length) { targetDate = candidate; targetSlotId = slots[0].id; }
+      }
+      expect(targetSlotId).not.toBe('');
+      const slotQuery = `date=${targetDate}&vehicleType=CAR`;
+      const created = await json<{ bookingCode: string; status: string }>(await guest.post('/api/public/bookings', {
+        headers: { 'Idempotency-Key': randomUUID() },
+        data: { slotId: choices[0].id, serviceIds: [service.id],
+          contact: { fullName: 'Khách đổi lịch SC14', phone: '0910000016' },
+          vehicle: { type: 'CAR', plateNumber: 'SC14MOVE' } },
+      }), 201);
+      expect(created.status).toBe('CONFIRMED');
+      const bookingPage = await json<{ items: { id: string; code: string; version: number; slotId: string }[] }>(
+        await admin.get(`/api/staff/bookings?date=${date}&status=CONFIRMED`));
+      const booking = bookingPage.items.find(value => value.code === created.bookingCode)!;
+      expect(booking).toBeDefined();
+
+      await page.goto(`/staff/bookings?date=${date}&status=CONFIRMED&page=0`);
+      const row = page.getByRole('row').filter({ hasText: created.bookingCode });
+      await expect(row.getByRole('button', { name: 'Không đến' })).toHaveCount(0);
+      await row.getByRole('button', { name: 'Đổi lịch' }).click();
+      await page.getByLabel('Ngày hẹn mới').fill(targetDate);
+      await page.getByLabel('Khung giờ mới').selectOption(targetSlotId);
+      await page.getByLabel('Ghi chú (không bắt buộc)').fill('Khách xin chuyển sang buổi khác');
+
+      const requests: { key: string | undefined; body: string | null }[] = [];
+      await page.route(`**/api/staff/bookings/${booking.id}/reschedule`, async route => {
+        const request = route.request();
+        requests.push({ key: request.headers()['idempotency-key'], body: request.postData() });
+        if (requests.length === 1) {
+          const response = await route.fetch();
+          expect(response.status()).toBe(200);
+          await route.abort('connectionreset');
+        } else {
+          await route.continue();
+        }
+      });
+      await page.getByRole('button', { name: 'Xác nhận đổi lịch' }).click();
+      await expect(page.getByRole('button', { name: 'Gửi lại cùng mã yêu cầu' })).toBeVisible();
+      await page.reload();
+      await expect(row).toHaveCount(0);
+      await page.getByRole('button', { name: `Đối soát ${created.bookingCode} · Đổi lịch` }).click();
+      await expect(page.getByText(/Lý do đã gửi: Khách xin chuyển/)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Gửi lại cùng mã yêu cầu' })).toBeVisible();
+      await page.getByRole('button', { name: 'Gửi lại cùng mã yêu cầu' }).click();
+      await expect(page.getByRole('status').filter({ hasText: `${created.bookingCode} đã đổi lịch` })).toBeVisible();
+      await page.unroute(`**/api/staff/bookings/${booking.id}/reschedule`);
+      expect(requests).toHaveLength(2);
+      expect(requests[1]).toEqual(requests[0]);
+
+      const afterMove = await json<{ items: { id: string; status: string; slotId: string; version: number }[] }>(
+        await admin.get(`/api/staff/bookings?date=${targetDate}&status=CONFIRMED`));
+      expect(afterMove.items.find(value => value.id === booking.id)).toMatchObject({
+        status: 'CONFIRMED', slotId: targetSlotId, version: booking.version + 1,
+      });
+
+      await page.getByLabel('Ngày tại gara').fill(targetDate);
+      await row.getByRole('button', { name: 'Hủy lịch' }).click();
+      await page.getByLabel('Lý do hủy').fill('Khách không thể đến');
+      await page.getByRole('button', { name: 'Xác nhận hủy lịch' }).click();
+      await expect(page.getByRole('status').filter({ hasText: `${created.bookingCode} đã hủy lịch` })).toBeVisible();
+      const cancelled = await json<{ items: { id: string; status: string; version: number }[] }>(
+        await admin.get(`/api/staff/bookings?date=${targetDate}&status=CANCELLED`));
+      expect(cancelled.items.find(value => value.id === booking.id)).toMatchObject({ status: 'CANCELLED', version: booking.version + 2 });
+      const adminSlots = await json<{ id: string; used: number }[]>(await admin.get(`/api/admin/slots?${slotQuery}`));
+      expect(adminSlots.find(value => value.id === targetSlotId)?.used).toBe(0);
+    });
+
+    await test.step('Ghi nhận không đến cho booking đã qua giờ trên backend thật', async () => {
+      const fixtureDate = process.env.E2E_PAST_BOOKING_DATE;
+      if (!fixtureDate) return;
+      const dateQuery = `date=${fixtureDate}`;
+      const confirmed = await json<{ items: Booking[] }>(
+        await admin.get(`/api/staff/bookings?${dateQuery}&status=CONFIRMED`));
+      const booking = confirmed.items.find(item => item.code === 'BK-NOSHOWE2ETEST')!;
+      expect(booking).toBeDefined();
+      await page.goto(`/staff/bookings?${dateQuery}&status=CONFIRMED`);
+      const row = page.getByRole('row').filter({ hasText: booking.code });
+      await row.getByRole('button', { name: 'Không đến', exact: true }).click();
+      await page.getByRole('button', { name: 'Đánh dấu không đến', exact: true }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'đã đánh dấu không đến' })).toBeVisible();
+      await page.getByLabel('Trạng thái').selectOption('NO_SHOW');
+      await expect(row).toContainText('Không đến');
+      const noShows = await json<{ items: Booking[] }>(
+        await admin.get(`/api/staff/bookings?${dateQuery}&status=NO_SHOW`));
+      expect(noShows.items.find(item => item.id === booking.id)).toMatchObject({ version: booking.version + 1, repairOrderId: null });
+    });
+
     const detailUrl = `/api${walkPath}`;
     const detail = async () => json<Detail>(await admin.get(detailUrl));
     await test.step('Stale hai tab, tiền công, thiếu tồn, xuất/hoàn và đổi giá', async () => {
+      await page.goto(walkPath);
       const other = await page.context().newPage();
       try {
         await other.goto(walkPath);

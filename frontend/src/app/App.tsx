@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, getCsrf, type GarageUser } from '../api/client';
 import { BookingPage } from '../features/booking/BookingPage';
+import { HomePage } from '../features/home/HomePage';
 import { IntakePage } from '../features/booking/IntakePage';
 import { WalkInForm } from '../features/booking/WalkInForm';
 import { LookupPage } from '../features/lookup/LookupPage';
@@ -10,6 +11,10 @@ import { RepairOrdersPage } from '../features/repair/RepairOrdersPage';
 import { RepairOrderDetailPage } from '../features/repair/RepairOrderDetailPage';
 import { InvoicesPage } from '../features/invoice/InvoicesPage';
 import { InvoicePage } from '../features/invoice/InvoicePage';
+import { SchedulePage } from '../features/schedule/SchedulePage';
+import { AdminReportsPage } from '../features/reporting/AdminReportsPage';
+import { PublicHeader } from './PublicHeader';
+import { FloatingContact } from './FloatingContact';
 import './app.css';
 import '../features/inventory/inventory.css';
 
@@ -59,9 +64,15 @@ export function App() {
   async function logout() { await getCsrf(); await api('/auth/logout', { method: 'POST' }); setUser(null); }
   function navigate(next: string) { history.pushState({}, '', next); setPath(next); }
   if (isPublicPath(path)) {
-    if (path === '/booking') return <BookingPage onNavigate={navigate} />;
-    if (path === '/lookup') return <LookupPage onNavigate={navigate} />;
-    return <main className="public-shell public-home"><nav className="public-nav"><b>GARAGE WORKSHOP</b><button className="outline" onClick={() => navigate('/lookup')}>Tra cứu lịch</button></nav><section className="home-hero"><p className="eyebrow">GARAGE SỬA Ô TÔ & XE MÁY</p><h1>Chăm xe dễ dàng,<br/>đặt lịch nhanh chóng.</h1><p className="muted">Chọn dịch vụ và khung giờ phù hợp. Không cần tạo tài khoản.</p><div><button onClick={() => navigate('/booking')}>Đặt lịch sửa xe</button><button className="outline" onClick={() => navigate('/lookup')}>Tra cứu lịch đã đặt</button></div></section><footer>Garage Workshop · Phục vụ ô tô và xe máy <button className="text-button" onClick={() => navigate('/staff')}>Nhân viên Garage</button></footer></main>;
+    return (
+      <div className="client-app-root">
+        <PublicHeader currentPath={path} onNavigate={navigate} />
+        {path === '/booking' ? <BookingPage onNavigate={navigate} /> :
+         path === '/lookup' ? <LookupPage onNavigate={navigate} /> :
+         <HomePage onNavigate={navigate} />}
+        {path === '/' && <FloatingContact />}
+      </div>
+    );
   }
   if (loading) return <main className="shell">Đang kiểm tra phiên đăng nhập…</main>;
   if(loadError) return <main className="shell"><p className="error">{loadError}</p><button onClick={()=>location.reload()}>Thử lại</button></main>;
@@ -70,13 +81,15 @@ export function App() {
   const staffPartsPath = path === '/staff/parts';
   const stockPath = path === '/staff/stock-movements';
   const usersPath = path.startsWith('/admin/users');
+  const schedulePath = path === '/admin/schedule';
+  const reportsPath = path === '/admin/reports' || (path === '/staff' && user?.role === 'ADMIN');
   const repairsPath = path === '/staff/repair-orders';
   const invoicesPath = path === '/staff/invoices';
   const bookingsPath = path === '/staff/bookings';
   const walkInsPath = path === '/staff/walk-ins';
   const repairId = path.match(/^\/staff\/repair-orders\/([1-9]\d*)$/)?.[1];
   const invoiceId = path.match(/^\/staff\/invoices\/([1-9]\d*)$/)?.[1];
-  return <div className="layout"><aside><div className="brand">GARAGE<span>WORKSHOP</span></div><button className="nav" aria-current={path === '/staff' ? 'page' : undefined} onClick={() => navigate('/staff')}>Tổng quan</button><button className="nav" aria-current={bookingsPath ? 'page' : undefined} onClick={() => navigate('/staff/bookings')}>Lịch tiếp nhận xe</button><button className="nav" aria-current={walkInsPath ? 'page' : undefined} onClick={() => navigate('/staff/walk-ins')}>Tiếp nhận tại gara</button><button className="nav" aria-current={staffPartsPath || adminPartsPath ? 'page' : undefined} onClick={() => navigate(user.role === 'ADMIN' ? '/admin/parts' : '/staff/parts')}>Phụ tùng & tồn kho</button><button className="nav" aria-current={stockPath ? 'page' : undefined} onClick={() => navigate('/staff/stock-movements')}>Lịch sử kho</button><button className="nav" aria-current={repairsPath || Boolean(repairId) ? 'page' : undefined} onClick={() => navigate('/staff/repair-orders')}>Phiếu sửa chữa</button><button className="nav" aria-current={invoicesPath || Boolean(invoiceId) ? 'page' : undefined} onClick={() => navigate('/staff/invoices')}>Hóa đơn</button>{user.role === 'ADMIN' && <button className="nav" aria-current={usersPath ? 'page' : undefined} onClick={() => navigate('/admin/users')}>Tài khoản nhân viên</button>}<div className="profile"><b>{user.displayName}</b><small>{user.role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên'}</small><button className="outline" onClick={() => void logout()}>Đăng xuất</button></div></aside><main className="content"><header><span>Garage sửa xe</span><span>{user.displayName}</span></header>{usersPath && user.role === 'ADMIN' ? <UsersPage /> : adminPartsPath && user.role === 'ADMIN' ? <PartsPage admin /> : (adminPartsPath && user.role !== 'ADMIN') ? <section className="inventory-access-denied"><p className="eyebrow">KHÔNG ĐỦ QUYỀN</p><h1>Trang này dành cho quản trị viên</h1><p className="muted">Bạn có thể xem danh mục và tồn kho tại trang phụ tùng.</p><button onClick={() => navigate('/staff/parts')}>Mở phụ tùng và tồn kho</button></section> : staffPartsPath ? <PartsPage admin={false} /> : stockPath ? <StockMovementsPage user={user} /> : bookingsPath ? <IntakePage onNavigate={navigate} /> : walkInsPath ? <WalkInForm key={user.id} userId={user.id} onNavigate={navigate} /> : repairsPath ? <RepairOrdersPage onNavigate={navigate} /> : repairId ? <RepairOrderDetailPage key={`${user.id}:${repairId}`} id={repairId} user={user} onNavigate={navigate} /> : invoicesPath ? <InvoicesPage onNavigate={navigate} /> : invoiceId ? <InvoicePage key={`${user.id}:${invoiceId}`} id={invoiceId} user={user} onNavigate={navigate} /> : <section><p className="eyebrow">KHÔNG GIAN LÀM VIỆC</p><h1>Xin chào, {user.displayName}</h1><p className="muted">Chọn Lịch tiếp nhận xe để xem lịch hẹn hoặc Tiếp nhận tại gara để tạo phiếu cho khách đến trực tiếp.</p></section>}</main></div>;
+  return <div className="layout"><aside><div className="brand">GARAGE<span>WORKSHOP</span></div><button className="nav" aria-current={(user.role === 'ADMIN' ? reportsPath : path === '/staff') ? 'page' : undefined} onClick={() => navigate(user.role === 'ADMIN' ? '/admin/reports' : '/staff')}>Dashboard</button><button className="nav" aria-current={bookingsPath ? 'page' : undefined} onClick={() => navigate('/staff/bookings')}>Lịch tiếp nhận xe</button><button className="nav" aria-current={walkInsPath ? 'page' : undefined} onClick={() => navigate('/staff/walk-ins')}>Tiếp nhận tại gara</button><button className="nav" aria-current={staffPartsPath || adminPartsPath ? 'page' : undefined} onClick={() => navigate(user.role === 'ADMIN' ? '/admin/parts' : '/staff/parts')}>Phụ tùng & tồn kho</button><button className="nav" aria-current={stockPath ? 'page' : undefined} onClick={() => navigate('/staff/stock-movements')}>Lịch sử kho</button><button className="nav" aria-current={repairsPath || Boolean(repairId) ? 'page' : undefined} onClick={() => navigate('/staff/repair-orders')}>Phiếu sửa chữa</button><button className="nav" aria-current={invoicesPath || Boolean(invoiceId) ? 'page' : undefined} onClick={() => navigate('/staff/invoices')}>Hóa đơn</button>{user.role === 'ADMIN' && <><button className="nav" aria-current={schedulePath ? 'page' : undefined} onClick={() => navigate('/admin/schedule')}>Lịch garage</button><button className="nav" aria-current={usersPath ? 'page' : undefined} onClick={() => navigate('/admin/users')}>Tài khoản nhân viên</button></>}<div className="profile"><b>{user.displayName}</b><small>{user.role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên'}</small><button className="outline" onClick={() => void logout()}>Đăng xuất</button></div></aside><main className="content">{reportsPath && user.role === 'ADMIN' ? <AdminReportsPage /> : reportsPath ? <section className="inventory-access-denied"><p className="eyebrow">KHÔNG ĐỦ QUYỀN</p><h1>Trang này dành cho quản trị viên</h1><p className="muted">Bạn không có quyền xem báo cáo quản trị.</p><button onClick={() => navigate('/staff')}>Về trang tổng quan</button></section> : schedulePath && user.role === 'ADMIN' ? <SchedulePage /> : schedulePath ? <section className="inventory-access-denied"><p className="eyebrow">KHÔNG ĐỦ QUYỀN</p><h1>Trang này dành cho quản trị viên</h1><p className="muted">Bạn không có quyền thay đổi cấu hình lịch garage.</p><button onClick={() => navigate('/staff')}>Về trang tổng quan</button></section> : usersPath && user.role === 'ADMIN' ? <UsersPage /> : adminPartsPath && user.role === 'ADMIN' ? <PartsPage admin /> : (adminPartsPath && user.role !== 'ADMIN') ? <section className="inventory-access-denied"><p className="eyebrow">KHÔNG ĐỦ QUYỀN</p><h1>Trang này dành cho quản trị viên</h1><p className="muted">Bạn có thể xem danh mục và tồn kho tại trang phụ tùng.</p><button onClick={() => navigate('/staff/parts')}>Mở phụ tùng và tồn kho</button></section> : staffPartsPath ? <PartsPage admin={false} /> : stockPath ? <StockMovementsPage user={user} /> : bookingsPath ? <IntakePage key={user.id} userId={user.id} onNavigate={navigate} /> : walkInsPath ? <WalkInForm key={user.id} userId={user.id} onNavigate={navigate} /> : repairsPath ? <RepairOrdersPage onNavigate={navigate} /> : repairId ? <RepairOrderDetailPage key={`${user.id}:${repairId}`} id={repairId} user={user} onNavigate={navigate} /> : invoicesPath ? <InvoicesPage onNavigate={navigate} /> : invoiceId ? <InvoicePage key={`${user.id}:${invoiceId}`} id={invoiceId} user={user} onNavigate={navigate} /> : <section><p className="eyebrow">KHÔNG GIAN LÀM VIỆC</p><h1>Xin chào, {user.displayName}</h1><p className="muted">Chọn Lịch tiếp nhận xe để xem lịch hẹn hoặc Tiếp nhận tại gara để tạo phiếu cho khách đến trực tiếp.</p></section>}</main></div>;
 }
 
 function isPublicPath(path: string) { return path === '/' || path === '/booking' || path === '/lookup'; }

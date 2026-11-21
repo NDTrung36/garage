@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +16,9 @@ import vn.garage.customer.application.CustomerVehicleOnboarding;
 import vn.garage.customer.domain.ContactAndVehicle;
 import vn.garage.repair.domain.BookingSlotPolicy;
 import vn.garage.repair.domain.BookingSlotRepository;
+import vn.garage.repair.domain.BookingNotificationStore;
 import vn.garage.repair.domain.GuestBookingRequest;
+import vn.garage.repair.infrastructure.JdbcBookingNotificationStore;
 import vn.garage.support.idempotency.IdempotencyExecutor;
 
 @Service
@@ -33,13 +36,21 @@ public class GuestBookingService {
     private final CustomerVehicleOnboarding customers;
     private final ObjectMapper json;
     private final Clock clock;
+    private final BookingNotificationStore notifications;
 
     @Autowired
     public GuestBookingService(JdbcTemplate db, IdempotencyExecutor idempotency, BookingSlotRepository slots,
             BookingServiceCatalog services, CustomerVehicleOnboarding customers, ObjectMapper json,
-            Clock clock) {
+            Clock clock, BookingNotificationStore notifications) {
         this.db = db; this.idempotency = idempotency; this.slots = slots;
         this.services = services; this.customers = customers; this.json = json; this.clock = clock;
+        this.notifications = notifications;
+    }
+
+    public GuestBookingService(JdbcTemplate db, IdempotencyExecutor idempotency, BookingSlotRepository slots,
+            BookingServiceCatalog services, CustomerVehicleOnboarding customers, ObjectMapper json,
+            Clock clock) {
+        this(db, idempotency, slots, services, customers, json, clock, new JdbcBookingNotificationStore(db));
     }
 
     public GuestBookingService(JdbcTemplate db, IdempotencyExecutor idempotency, BookingSlotRepository slots,
@@ -48,7 +59,10 @@ public class GuestBookingService {
     }
 
     public BookingResult create(GuestBookingRequest request, String requestKey) {
-        String hash = IdempotencyExecutor.hash(json, request);
+        Object fingerprint = request.notificationChannel() == null
+                ? LegacyBookingPayload.from(request)
+                : new SelectedChannelPayload(LegacyBookingPayload.from(request), request.notificationChannel());
+        String hash = IdempotencyExecutor.hash(json, fingerprint);
         try {
             return idempotency.executeWithHash(SCOPE, requestKey, hash, BookingResult.class,
                     () -> new IdempotencyExecutor.Response<>(201, createBooking(request))).body();
@@ -95,6 +109,11 @@ public class GuestBookingService {
                         VALUES(?,?,?,?)
                         """, bookingId, service.id(), service.name(), service.referencePrice());
             }
+            if (request.notificationChannel() != null) {
+                OffsetDateTime expiresAt = now.plusMinutes(15);
+                if (slot.startsAt().isBefore(expiresAt)) expiresAt = slot.startsAt();
+                notifications.enqueue(bookingId, request.notificationChannel(), 0, slot.startsAt(), now, expiresAt);
+            }
             var result = new BookingResult(code, "CONFIRMED", format(slot.startsAt()), format(slot.endsAt()),
                     request.vehicleType(), selected.stream().map(s -> new BookedService(s.name(), s.referencePrice())).toList(), total);
             return result;
@@ -111,6 +130,17 @@ public class GuestBookingService {
     }
 
     public record BookedService(String name, long referencePrice) { }
+    private record LegacyBookingPayload(String fullName, String phoneE164, String vehicleType,
+            String plateDisplay, String plateNormalized, String brand, String model,
+            List<Long> serviceIds, long slotId, String note) {
+        static LegacyBookingPayload from(GuestBookingRequest request) {
+            return new LegacyBookingPayload(request.fullName(), request.phoneE164(), request.vehicleType(),
+                    request.plateDisplay(), request.plateNormalized(), request.brand(), request.model(),
+                    request.serviceIds(), request.slotId(), request.note());
+        }
+    }
+    private record SelectedChannelPayload(LegacyBookingPayload booking,
+                                          vn.garage.repair.domain.BookingNotificationChannel notificationChannel) { }
     public record BookingResult(String bookingCode, String status, String startsAt, String endsAt,
                                 String vehicleType, List<BookedService> services, long referenceTotal) { }
     public static class BookingConflictException extends RuntimeException { }

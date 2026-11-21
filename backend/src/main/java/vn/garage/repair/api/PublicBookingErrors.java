@@ -36,6 +36,7 @@ public class PublicBookingErrors {
         int status = code.equals("SLOT_FULL") || code.equals("SLOT_UNAVAILABLE") ? 409 : 400;
         String message = switch (code) {
             case "INVALID_PHONE" -> "Số điện thoại Việt Nam không hợp lệ.";
+            case "INVALID_NOTIFICATION_CHANNEL" -> "Kênh nhận tin không hợp lệ.";
             case "SERVICE_NOT_AVAILABLE" -> "Dịch vụ không còn khả dụng cho loại xe đã chọn.";
             case "VEHICLE_TYPE_CONFLICT" -> "Biển số này đã được lưu với loại xe khác.";
             case "SLOT_UNAVAILABLE" -> "Khung giờ hiện không khả dụng. Vui lòng chọn giờ khác.";

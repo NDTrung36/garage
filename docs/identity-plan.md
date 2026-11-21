@@ -26,7 +26,7 @@ Các lựa chọn đề xuất cho kế hoạch này, áp dụng khi triển kha
 |---|---|
 | Username | Trim rồi lowercase Locale.ROOT; chỉ ASCII a-z, 0-9, dấu chấm, gạch dưới, gạch ngang; dài 3–100; bất biến sau tạo |
 | Tên hiển thị | Trim, dài 1–100 ký tự, cho phép tiếng Việt |
-| Mật khẩu | Ít nhất 12 ký tự, tối đa 72 byte UTF-8; không trim/đổi chữ; BCrypt cost 12; không log hoặc trả hash |
+| Mật khẩu | Ít nhất 6 ký tự, tối đa 72 byte UTF-8; không trim/đổi chữ; BCrypt cost 12; không log hoặc trả hash |
 | Session | Timeout sau 30 phút không hoạt động; cho phép nhiều phiên; không remember-me |
 | Cookie | HttpOnly, SameSite=Lax, Path=/; Secure ở production HTTPS, tắt Secure ở local HTTP; không encode session ID trong URL |
 | CSRF | HttpSessionCsrfTokenRepository; GET trả token và headerName; frontend chỉ giữ token trong bộ nhớ, lấy lại sau login/logout |

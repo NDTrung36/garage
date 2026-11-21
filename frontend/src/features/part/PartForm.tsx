@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError } from '../../api/client';
+import { formatQuantity } from '../inventory/types';
 import type { Part, PartPayload } from './types';
 
 type Props = { part: Part | null; busy: boolean; onSave: (payload: PartPayload) => Promise<void>; onCancel: () => void };
@@ -44,7 +45,7 @@ export function PartForm({ part, busy, onSave, onCancel }: Props) {
         <label>Loại xe<select name="vehicleType" defaultValue={part?.vehicleType ?? 'BOTH'}><option value="BOTH">Ô tô và xe máy</option><option value="CAR">Ô tô</option><option value="MOTORBIKE">Xe máy</option></select></label>
         <label>Giá tham khảo (đồng)<input name="referencePrice" inputMode="numeric" pattern="[0-9]*" required defaultValue={String(part?.referencePrice ?? 0)} /></label>
       </div>
-      {part && <><label className="inventory-checkbox"><input type="checkbox" name="active" defaultChecked={part.active} /> Đang kinh doanh</label><p className="inventory-hint">Mã {part.code} · tồn hiện tại {part.stockQuantity} {part.unit} · phiên bản {version}</p></>}
+      {part && <><label className="inventory-checkbox"><input type="checkbox" name="active" defaultChecked={part.active} /> Đang kinh doanh</label><p className="inventory-hint">Mã {part.code} · tồn kho {formatQuantity(part.stockQuantity)} {part.unit} · phiên bản {version}</p></>}
       {error && <p className="inventory-error" role="alert">{error}</p>}
       <div className="inventory-form-actions"><button type="button" className="outline" onClick={onCancel} disabled={busy}>Hủy</button><button type="submit" disabled={busy}>{busy ? 'Đang lưu…' : part ? 'Lưu thay đổi' : 'Tạo phụ tùng'}</button></div>
     </form>

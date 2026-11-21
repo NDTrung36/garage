@@ -1,8 +1,8 @@
 import { api } from '../../api/client';
 import type { InvoicePageData, InvoiceDetail, InvoicePaymentMethod, InvoicePaymentResponse } from './types';
 
-export function listInvoices(paymentStatus: string, page: number, signal?: AbortSignal) {
-  const params = new URLSearchParams({ page: String(page), size: '20' });
+export function listInvoices(paymentStatus: string, page: number, signal?: AbortSignal, size: number = 10) {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
   if (paymentStatus) params.set('paymentStatus', paymentStatus);
   return api<InvoicePageData>(`/staff/invoices?${params.toString()}`, { signal });
 }

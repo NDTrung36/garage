@@ -48,7 +48,7 @@ public class PartController {
 
     @GetMapping("/api/staff/parts")
     public ResponseEntity<PartPage> staffList(@RequestParam(defaultValue = "0") int page,
-                                         @RequestParam(defaultValue = "20") int size,
+                                         @RequestParam(defaultValue = "7") int size,
                                          @RequestParam(required = false) String q,
                                          @RequestParam(required = false) Boolean active,
                                          @RequestParam(required = false) String vehicleType) {
@@ -57,7 +57,7 @@ public class PartController {
 
     @GetMapping("/api/admin/parts")
     public ResponseEntity<PartPage> adminList(@RequestParam(defaultValue = "0") int page,
-                                         @RequestParam(defaultValue = "20") int size,
+                                         @RequestParam(defaultValue = "7") int size,
                                          @RequestParam(required = false) String q,
                                          @RequestParam(required = false) Boolean active,
                                          @RequestParam(required = false) String vehicleType) {
