@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "test:e2e": "playwright test",
+    "test:admin": "playwright test -c playwright.admin.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
