@@ -405,6 +405,16 @@ Loại xe khớp slot, ít nhất một dịch vụ và dịch vụ phù hợp x
 - Scope và request_key dùng Latin1_General_100_BIN2 để phân biệt hoa/thường; hash lưu lowercase hex 64 ký tự. CHECK bảo vệ JSON, mã HTTP 100–599 và expires_at > created_at. Các cột còn lại dùng collation database.
 - Bản ghi kết quả commit cùng transaction nghiệp vụ; giữ tối thiểu 24 giờ, xóa các bản hết hạn bằng tác vụ bảo trì. Sau thời hạn, cùng khóa có thể được coi là yêu cầu mới.
 
+### 3.10 `repair`: booking_notifications
+
+`booking_notifications`: `booking_id BIGINT` (PK/FK bookings), `request_id UNIQUEIDENTIFIER` (unique), `channel VARCHAR(4)`, `booking_version BIGINT`, `status VARCHAR(12)`, `attempt_count TINYINT`, `slot_starts_at`, `next_attempt_at`, `expires_at`, `lease_until NULL`, `lease_token NULL`, `provider_message_id NULL`, `result_code NULL`, timestamps.
+
+- Chỉ booking online được khách chọn kênh mới có hàng. Một hàng tối đa cho mỗi booking; không lưu lại tên, số điện thoại hoặc nội dung tin. Worker đọc số liên hệ từ snapshot booking.
+- Kênh là `SMS` hoặc `ZALO`; trạng thái là `PENDING`, `PROCESSING`, `RETRY`, `ACCEPTED`, `FAILED`, `UNKNOWN` hoặc `SKIPPED`. Số lần thử từ 0 đến 3.
+- Chỉ `PROCESSING` có `lease_until` và `lease_token`; cập nhật kết quả yêu cầu token lease hiện hành. `request_id` giữ nguyên qua các lần thử để đối soát nhà cung cấp.
+- Booking version, trạng thái, nguồn và giờ slot phải khớp trước khi nhận hàng gửi. Slot đổi, hủy, check-in hoặc hết hạn trước lần gửi đầu chuyển sang `SKIPPED`; kết quả không chắc chắn sau lần gọi chuyển `UNKNOWN`.
+- `ACCEPTED` nghĩa là eSMS xác nhận nhận yêu cầu, không phải xác nhận khách đã nhận tin. Kênh mới và kênh đã bật đều được kiểm soát bằng cấu hình backend.
+
 ## 4. Index và constraint bắt buộc
 
 | Bảng | Index/constraint chính |
@@ -421,6 +431,7 @@ Loại xe khớp slot, ít nhất một dịch vụ và dịch vụ phù hợp x
 | invoices | Unique code và repair_order_id; index payment_status + issued_at |
 | audit_logs | Index entity_type + entity_id + created_at |
 | idempotency_records | Composite PK scope + request_key; index expires_at |
+| booking_notifications | Unique request_id; index status + next_attempt_at + booking_id; index status + lease_until + booking_id |
 
 Thêm index cho các FK người thao tác khi migration được viết; không thêm index trùng prefix đã được unique index bao phủ. Các cột nullable cần unique trong tương lai phải cân nhắc filtered unique index vì SQL Server xử lý NULL trong unique khác một số database khác.
 
@@ -461,6 +472,9 @@ Chỉ liên kết customer đã có sau khi xác minh quyền truy cập phù h�
 2. V002: cấu hình lịch, slot, booking, booking_services và idempotency, kèm toàn bộ index nền.
 3. V003: cấu hình mặc định và 12 khoảng giờ làm; chưa seed slot hoặc dữ liệu demo.
 4. V004 thêm version cho dịch vụ và hai trường điều chỉnh riêng cho slot.
-5. V005 `parts` đã có trên branch feature kho, sau V004. Theo thứ tự FK, feature kho sở hữu migration `stock_movements` kế tiếp sau migration phiếu. Feature tiếp nhận/sửa chữa sở hữu migration `repair_orders`/`repair_items` trước đó và migrations `audit_logs`, `invoices` sau ledger. `idempotency_records` đã thuộc V002; feature tiếp nhận/sửa chữa sở hữu adapter dùng chung qua SC-03. Handoff hiện thống nhất dự kiến V006 repair, V007 stock movements, V008 audit và V009 invoices. Trước khi tạo/chạy migration, kiểm tra `flyway_schema_history` và toàn bộ scripts trên branch tích hợp; cấp version kế tiếp nếu trạng thái khác.
+5. V005 `parts` đã có trên branch feature kho, sau V004. Theo thứ tự FK, feature kho sở hữu V007 `stock_movements`; feature tiếp nhận/sửa chữa sở hữu V006 `repair_orders`/`repair_items`, V008 `audit_logs` và V009 `invoices`. `idempotency_records` đã thuộc V002; feature tiếp nhận/sửa chữa sở hữu adapter dùng chung qua SC-03.
+6. V010 tạo `booking_notifications`, chỉ lưu trạng thái và thông tin đối soát, không backfill booking cũ. Hàng gửi cùng transaction với guest booking; worker claim sau commit rồi gọi eSMS ngoài transaction.
+
+Trước khi tạo/chạy migration tiếp theo, kiểm tra `flyway_schema_history` và toàn bộ scripts trên branch tích hợp; cấp version kế tiếp nếu trạng thái khác.
 
 Không chỉnh V001–V003 sau khi đã áp dụng; thay đổi bằng migration mới. Giữ Hibernate ddl-auto=none đến khi có entity rồi chuyển validate; không dùng update để thay Flyway. Schema này không lưu địa chỉ, giấy tờ tùy thân hoặc dữ liệu thanh toán ngân hàng của khách.

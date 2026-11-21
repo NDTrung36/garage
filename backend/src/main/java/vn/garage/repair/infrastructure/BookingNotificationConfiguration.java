@@ -15,16 +15,20 @@ public class BookingNotificationConfiguration {
 
     public BookingNotificationConfiguration(Environment environment) {
         this.environment = environment;
+        var sms = sms();
+        var zalo = zalo();
+        if (sms.enabled() && !sms.available()) {
+            LOGGER.warn("SMS notifications are enabled but required eSMS settings are incomplete.");
+        }
+        if (zalo.enabled() && !zalo.available()) {
+            LOGGER.warn("Zalo notifications are enabled but required eSMS settings are incomplete.");
+        }
     }
 
     public List<BookingNotificationChannel> availableChannels() {
         var channels = new ArrayList<BookingNotificationChannel>();
-        var sms = sms();
-        var zalo = zalo();
-        if (sms.available()) channels.add(BookingNotificationChannel.SMS);
-        else if (sms.enabled()) LOGGER.warn("SMS notifications are enabled but required eSMS settings are incomplete.");
-        if (zalo.available()) channels.add(BookingNotificationChannel.ZALO);
-        else if (zalo.enabled()) LOGGER.warn("Zalo notifications are enabled but required eSMS settings are incomplete.");
+        if (sms().available()) channels.add(BookingNotificationChannel.SMS);
+        if (zalo().available()) channels.add(BookingNotificationChannel.ZALO);
         return List.copyOf(channels);
     }
 

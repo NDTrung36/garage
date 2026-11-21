@@ -38,6 +38,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -282,11 +283,21 @@ class FoundationMigrationIT {
                 new CustomerVehicleOnboarding(new JdbcCustomerVehicleStore(db)),
                 Clock.fixed(Instant.parse("2031-01-06T01:00:00Z"), ZoneOffset.UTC));
         var requestA = GuestBookingRequest.create("Khách kiểm thử A", "0912345678", "MOTORBIKE",
-                plateA, "Honda", "Wave", List.of(serviceId), slotId, null);
+                plateA, "Honda", "Wave", List.of(serviceId), slotId, null,
+                vn.garage.repair.domain.BookingNotificationChannel.SMS);
         try {
             var first = service.create(requestA, keyA);
             assertEquals(first, service.create(requestA, keyA), "same key and payload replays committed response");
             assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM dbo.bookings WHERE code=?", Integer.class, first.bookingCode()));
+            assertEquals(1, db.queryForObject("""
+                    SELECT COUNT(*) FROM dbo.booking_notifications n JOIN dbo.bookings b ON b.id=n.booking_id
+                    WHERE b.code=? AND n.channel='SMS' AND n.status='PENDING'
+                    """, Integer.class, first.bookingCode()), "booking and one notification commit together");
+            var changedChannel = GuestBookingRequest.create("Khách kiểm thử A", "0912345678", "MOTORBIKE",
+                    plateA, "Honda", "Wave", List.of(serviceId), slotId, null,
+                    vn.garage.repair.domain.BookingNotificationChannel.ZALO);
+            assertThrows(GuestBookingService.IdempotencyConflictException.class,
+                    () -> service.create(changedChannel, keyA), "changing channel reuses a conflicting idempotency key");
             var lookup = new PublicBookingLookup(new JdbcPublicBookingLookupRepository(db))
                     .lookup("+84 912 345 678", null, 0, 20);
             assertTrue(lookup.items().stream().anyMatch(item -> item.bookingCode().equals(first.bookingCode())));
@@ -327,6 +338,7 @@ class FoundationMigrationIT {
         } finally {
             try (Connection c = connect()) {
                 execute(c, "DELETE bs FROM dbo.booking_services bs JOIN dbo.bookings b ON b.id=bs.booking_id WHERE b.slot_id IN (?,?,?)", slotId, raceSlotId, reuseSlotId);
+                execute(c, "DELETE n FROM dbo.booking_notifications n JOIN dbo.bookings b ON b.id=n.booking_id WHERE b.slot_id IN (?,?,?)", slotId, raceSlotId, reuseSlotId);
                 execute(c, "DELETE FROM dbo.bookings WHERE slot_id IN (?,?,?)", slotId, raceSlotId, reuseSlotId);
                 execute(c, "DELETE FROM dbo.idempotency_records WHERE scope='public.booking.create' AND request_key IN (?,?,?,?)", keyA, keyB, keyC, keyReuse);
                 execute(c, "DELETE v FROM dbo.vehicles v JOIN dbo.customers cu ON cu.id=v.customer_id WHERE cu.phone_normalized IN (?,?,?)", firstPhone, "+84987654321", thirdPhone);
@@ -389,6 +401,11 @@ class FoundationMigrationIT {
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.booking_notifications') AND name='UX_booking_notifications_request_id' AND is_unique=1"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.booking_notifications') AND name='IX_booking_notifications_due'"));
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.booking_notifications') AND name='IX_booking_notifications_expired_leases'"));
+            for (String constraint : new String[]{"CK_booking_notifications_channel", "CK_booking_notifications_status",
+                    "CK_booking_notifications_attempt_count", "CK_booking_notifications_booking_version",
+                    "CK_booking_notifications_expiry", "CK_booking_notifications_lease"}) {
+                assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.check_constraints WHERE name=?", constraint), constraint);
+            }
             assertEquals("1", scalar(c, "SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.audit_logs') AND name='IX_audit_logs_entity_created'"));
             for (String constraint : new String[]{
                     "DF_repair_orders_status", "DF_repair_orders_received_at", "DF_repair_orders_version",
@@ -403,6 +420,33 @@ class FoundationMigrationIT {
     private static Map<String, String> schemaContract() {
         var result = new HashMap<>(CONTRACT);
         return result;
+    }
+
+    @Test
+    void bookingNotificationsRejectInvalidChannelAttemptsAndLeaseState() throws Exception {
+        inTransaction(c -> {
+            long booking = bookingFixture(c);
+            UUID requestId = UUID.randomUUID();
+            OffsetDateTime startsAt = OffsetDateTime.parse("2031-01-06T09:00:00+07:00");
+            OffsetDateTime now = OffsetDateTime.parse("2031-01-06T08:00:00+07:00");
+            String insert = """
+                    INSERT dbo.booking_notifications(booking_id,request_id,channel,booking_version,status,
+                        attempt_count,slot_starts_at,next_attempt_at,expires_at)
+                    VALUES(?,?,?,0,?, ?,?,?,?)
+                    """;
+            execute(c, insert, booking, requestId, "SMS", "PENDING", 0, startsAt, now, now.plusMinutes(15));
+            reject(c, Set.of(2601, 2627), insert, booking, requestId, "ZALO", "PENDING", 0,
+                    startsAt, now, now.plusMinutes(15));
+            reject(c, Set.of(547), insert, booking, UUID.randomUUID(), "EMAIL", "PENDING", 0,
+                    startsAt, now, now.plusMinutes(15));
+            reject(c, Set.of(547), insert, booking, UUID.randomUUID(), "SMS", "PENDING", 4,
+                    startsAt, now, now.plusMinutes(15));
+            reject(c, Set.of(547), """
+                    INSERT dbo.booking_notifications(booking_id,request_id,channel,booking_version,status,
+                        attempt_count,slot_starts_at,next_attempt_at,expires_at,lease_until,lease_token)
+                    VALUES(?,?, 'SMS',0,'PENDING',0,?,?,?, ?, NEWID())
+                    """, booking, UUID.randomUUID(), startsAt, now, now.plusMinutes(15), now.plusSeconds(30));
+        });
     }
 
     @Test

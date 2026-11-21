@@ -48,6 +48,6 @@ class BookingNotificationDispatcherTest {
         verify(store).markRetry(token, "PROVIDER_UNAVAILABLE",
                 OffsetDateTime.ofInstant(now.plusSeconds(15), ZoneOffset.UTC),
                 OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
-        verify(writes, org.mockito.Mockito.times(3)).execute(any());
+        verify(writes, org.mockito.Mockito.times(4)).execute(any());
     }
 }

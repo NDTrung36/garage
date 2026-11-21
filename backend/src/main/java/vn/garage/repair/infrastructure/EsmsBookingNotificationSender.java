@@ -68,7 +68,7 @@ public class EsmsBookingNotificationSender implements BookingNotificationSender 
         body.put("Brandname", settings.brandname());
         body.put("Content", settings.smsContent().replace("{garageName}", settings.garageName())
                 .replace("{bookingCode}", notification.bookingCode())
-                .replace("{appointmentTime}", GARAGE_TIME.format(notification.slotStartsAt())));
+                .replace("{appointmentTime}", garageTime(notification.slotStartsAt())));
         body.put("SmsType", "2");
         body.put("IsUnicode", "1");
         body.put("RequestId", notification.requestId().toString());
@@ -80,7 +80,7 @@ public class EsmsBookingNotificationSender implements BookingNotificationSender 
                                                    BookingNotificationConfiguration.ChannelSettings settings) {
         var tempData = new LinkedHashMap<String, String>();
         tempData.put("booking_code", notification.bookingCode());
-        tempData.put("appointment_time", GARAGE_TIME.format(notification.slotStartsAt()));
+        tempData.put("appointment_time", garageTime(notification.slotStartsAt()));
         var body = new LinkedHashMap<String, Object>();
         body.put("ApiKey", settings.apiKey());
         body.put("SecretKey", settings.secretKey());
@@ -97,6 +97,10 @@ public class EsmsBookingNotificationSender implements BookingNotificationSender 
 
     private static String nationalPhone(String phone) {
         return phone.startsWith("+84") ? "0" + phone.substring(3) : phone;
+    }
+
+    private static String garageTime(java.time.OffsetDateTime value) {
+        return GARAGE_TIME.format(value.atZoneSameInstant(ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 
     private static String safeCode(String code) {

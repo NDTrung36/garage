@@ -69,7 +69,7 @@ public class PublicBookingController {
     }
 
     private static BookingNotificationChannel parseChannel(String value) {
-        if (value == null || value.isBlank()) return null;
+        if (value == null) return null;
         try {
             return BookingNotificationChannel.valueOf(value);
         } catch (IllegalArgumentException invalid) {
