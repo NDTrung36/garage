@@ -419,6 +419,7 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     // Bug 1 Verification: When logging in at an admin URL as Staff, auto-redirect to /staff
     const staffLogoutBtn = page.locator('aside .profile button.outline', { hasText: 'Đăng xuất' });
     await staffLogoutBtn.click();
+    await expect(page.locator('.login-shell')).toBeVisible();
     await page.goto('/admin/users');
     await expect(page.locator('.login-shell')).toBeVisible();
     await page.locator('input[name="username"]').fill('staff');
