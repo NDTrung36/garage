@@ -3,6 +3,7 @@ package vn.garage.repair.infrastructure;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -76,6 +78,12 @@ class BookingNotificationIT {
         var writes = writes();
         notifications.enqueue(fixture.bookingId(), BookingNotificationChannel.SMS, 0,
                 fixture.startsAt(), now, expires);
+        for (String column : List.of("slot_starts_at", "next_attempt_at", "expires_at", "created_at", "updated_at")) {
+            OffsetDateTime value = db.queryForObject("SELECT " + column
+                    + " FROM dbo.booking_notifications WHERE booking_id=?", OffsetDateTime.class,
+                    fixture.bookingId());
+            assertEquals(ZoneOffset.UTC, value.getOffset(), column + " must be UTC");
+        }
         var start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             var results = List.of(
@@ -88,6 +96,48 @@ class BookingNotificationIT {
             assertEquals("PROCESSING", status(fixture.bookingId()));
             assertEquals(1, db.queryForObject("SELECT attempt_count FROM dbo.booking_notifications WHERE booking_id=?",
                     Integer.class, fixture.bookingId()));
+        } finally {
+            cleanup(fixture);
+        }
+    }
+
+    @Test
+    @Timeout(30)
+    void resultCommittedAfterCandidateReadIsPreserved() throws Exception {
+        var fixture = fixture();
+        var notifications = new JdbcBookingNotificationStore(db);
+        var writes = writes();
+        var now = OffsetDateTime.parse("2031-01-06T08:00:00Z");
+        var channels = Set.of(BookingNotificationChannel.SMS);
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            notifications.enqueue(fixture.bookingId(), BookingNotificationChannel.SMS, 0,
+                    fixture.startsAt(), now, now.plusMinutes(15));
+            var first = writes.execute(() -> notifications.claimNext(channels, now, now.plusSeconds(30))).orElseThrow();
+            var secondWorkerDb = new JdbcTemplate(source) {
+                @Override
+                public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
+                    var rows = super.query(sql, mapper, args);
+                    if (sql.contains("SELECT TOP (1) n.booking_id") && rows.contains(fixture.bookingId())) {
+                        try {
+                            assertTrue(worker.submit(() -> writes.execute(() -> notifications.markAccepted(
+                                    first.leaseToken(), "esms-message", "100", now.plusSeconds(31))))
+                                    .get(10, TimeUnit.SECONDS));
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new AssertionError(e);
+                        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                            throw new AssertionError(e);
+                        }
+                    }
+                    return rows;
+                }
+            };
+            var secondWorker = new JdbcBookingNotificationStore(secondWorkerDb);
+            assertTrue(writes.execute(() -> secondWorker.claimNext(
+                    channels, now.plusSeconds(31), now.plusSeconds(61))).isEmpty());
+            assertEquals("ACCEPTED", status(fixture.bookingId()));
+            assertEquals(1, count("SELECT attempt_count FROM dbo.booking_notifications WHERE booking_id=?",
+                    fixture.bookingId()));
         } finally {
             cleanup(fixture);
         }

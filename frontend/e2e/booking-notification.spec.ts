@@ -42,6 +42,21 @@ test('khách chọn SMS và gửi đúng lựa chọn trong payload booking', as
   expect(requestBody?.notificationChannel).toBe('SMS');
 });
 
+test('khách chọn Zalo và gửi đúng lựa chọn trong payload booking', async ({ page }) => {
+  await prepareBooking(page, ['SMS', 'ZALO']);
+  await page.getByLabel('Zalo', { exact: true }).check();
+  let requestBody: Record<string, unknown> | undefined;
+  await page.route('**/api/public/bookings', async route => {
+    requestBody = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: bookingResult });
+  });
+
+  await page.getByRole('button', { name: 'Xác nhận đặt lịch' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Mã đặt lịch của bạn' })).toBeVisible();
+  expect(requestBody?.notificationChannel).toBe('ZALO');
+});
+
 test('khi tải danh sách kênh thất bại, khách vẫn đặt được mà không nhận tin', async ({ page }) => {
   await prepareBooking(page, null);
   await expect(page.getByText('Nhận tin xác nhận')).toHaveCount(0);
@@ -82,4 +97,32 @@ test('retry cùng lựa chọn giữ nguyên idempotency key và payload', async
   expect(attempts[1].key).toBe(attempts[0].key);
   expect(attempts[1].body).toEqual(attempts[0].body);
   expect(attempts[0].body.notificationChannel).toBe('SMS');
+});
+
+test('đổi lựa chọn kênh sau lỗi gửi sẽ dùng idempotency key mới', async ({ page }) => {
+  await prepareBooking(page, ['SMS', 'ZALO']);
+  await page.getByLabel('SMS', { exact: true }).check();
+  const attempts: Array<{ key: string | undefined; body: Record<string, unknown> }> = [];
+  let firstRequest = true;
+  await page.route('**/api/public/bookings', async route => {
+    attempts.push({ key: route.request().headers()['idempotency-key'], body: route.request().postDataJSON() });
+    if (firstRequest) {
+      firstRequest = false;
+      await route.abort();
+    } else {
+      await route.fulfill({ status: 201, json: bookingResult });
+    }
+  });
+  const submit = page.getByRole('button', { name: 'Xác nhận đặt lịch' });
+
+  await submit.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByLabel('Zalo', { exact: true }).check();
+  await submit.click();
+
+  await expect(page.getByRole('heading', { name: 'Mã đặt lịch của bạn' })).toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1].key).not.toBe(attempts[0].key);
+  expect(attempts[0].body.notificationChannel).toBe('SMS');
+  expect(attempts[1].body.notificationChannel).toBe('ZALO');
 });

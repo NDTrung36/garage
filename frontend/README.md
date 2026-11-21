@@ -50,7 +50,9 @@ Test xác minh tài khoản Admin mới và danh mục, phiếu, hóa đơn tr�
 
 Để chạy ca đánh dấu không đến trên backend thật, áp dụng [fixture lịch quá giờ](e2e/fixtures/past-booking.sql) trên DB browser dùng một lần sau khi backend chạy Flyway, rồi đặt `$env:E2E_PAST_BOOKING_DATE = '2020-02-01'` trước khi gọi Playwright. Bộ test `staff-booking-management.spec.ts` dùng Chromium với API giả lập cho lỗi mạng, tài khoản đổi trong cùng tab và biên giờ kết thúc.
 
-Ca `booking-notification.spec.ts` kiểm UI lựa chọn kênh với API giả lập: mặc định không nhận tin, gửi lựa chọn SMS, vẫn đặt được khi API kênh lỗi và retry giữ nguyên idempotency key/body. Chạy riêng bằng `$env:E2E_BACKEND_PORT = '18086'; npm run test:e2e -- booking-notification.spec.ts`; ca này chỉ dùng frontend và API giả, không gọi eSMS.
+Ca `booking-notification.spec.ts` kiểm UI lựa chọn SMS/Zalo với API giả lập, gồm mặc định không nhận tin, lỗi tải danh sách kênh, giữ key khi thử lại và đổi key khi đổi kênh. Đặt `E2E_BACKEND_PORT` rồi chạy `npm run test:e2e -- booking-notification.spec.ts`.
+
+Cấu hình mặc định loại riêng `admin-staff-pages.spec.ts` vì suite này dùng bộ dữ liệu demo riêng. Xem danh sách test của suite riêng bằng `npx playwright test --config playwright.admin.config.ts --list`.
 
 Sau mỗi lượt, dừng backend test và xóa database browser dùng một lần để dọn toàn bộ fixture, kể cả khi test thất bại. Dùng database mới cho lượt tiếp theo. Kết quả Playwright nằm trong thư mục cache cục bộ của repo.
 

@@ -1,6 +1,6 @@
 # Đặc tả Garage MVP
 
-Trạng thái: identity MVP, lịch/danh mục dịch vụ và migration danh mục phụ tùng đã có trong source. Guest booking và tra cứu công khai đang được triển khai trên branch `codex/guest-booking-public-lookup`; xem [plan và handoff](plans/guest-booking-public-lookup.md). Chưa nghiệm thu tích hợp SQL Server và trình duyệt cho feature này. Ngày cập nhật: 18/11/2026.
+Trạng thái: identity, guest booking/tra cứu và xác nhận booking SMS/Zalo có trong source. Xem [kế hoạch và handoff SMS/Zalo](plans/xac-nhan-dat-lich-sms-zalo-plan.md). Chưa nghiệm thu SQL Server IT hoặc gửi thật SMS/Zalo. Ngày cập nhật: 21/11/2026.
 
 Tài liệu liên quan: [ERD](erd.md), [kiến trúc](architecture.md).
 

@@ -1,6 +1,7 @@
 package vn.garage.repair.infrastructure;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -21,12 +22,14 @@ public class JdbcBookingNotificationStore implements BookingNotificationStore {
     @Override
     public void enqueue(long bookingId, BookingNotificationChannel channel, long bookingVersion,
                         OffsetDateTime slotStartsAt, OffsetDateTime now, OffsetDateTime expiresAt) {
+        OffsetDateTime utcNow = now.withOffsetSameInstant(ZoneOffset.UTC);
         db.update("""
                 INSERT dbo.booking_notifications(booking_id,request_id,channel,booking_version,status,
                     attempt_count,slot_starts_at,next_attempt_at,expires_at,created_at,updated_at)
                 VALUES(?,?,?,?,'PENDING',0,?,?,?,?,?)
                 """, bookingId, UUID.randomUUID(), channel.name(), bookingVersion,
-                slotStartsAt, now, expiresAt, now, now);
+                slotStartsAt.withOffsetSameInstant(ZoneOffset.UTC), utcNow,
+                expiresAt.withOffsetSameInstant(ZoneOffset.UTC), utcNow, utcNow);
     }
 
     @Override
@@ -74,7 +77,7 @@ public class JdbcBookingNotificationStore implements BookingNotificationStore {
             if (bookingRows.isEmpty() || notificationRows.isEmpty()) continue;
             BookingRow booking = bookingRows.getFirst();
             NotificationRow notification = notificationRows.getFirst();
-            if (notification.status().equals("PROCESSING") && notification.leaseUntil().isAfter(now)) continue;
+            if (!notification.isDue(now)) continue;
             boolean uncertain = notification.attemptCount() > 0;
             boolean expired = !notification.expiresAt().isAfter(now);
             boolean staleBooking = !booking.source().equals("ONLINE") || !booking.status().equals("CONFIRMED")
@@ -92,10 +95,7 @@ public class JdbcBookingNotificationStore implements BookingNotificationStore {
                 markTerminal(bookingId, "UNKNOWN", "ATTEMPTS_EXHAUSTED", now);
                 continue;
             }
-            if (!enabledChannels.contains(notification.channel())
-                    || !notification.nextAttemptAt().isBefore(now) && !notification.nextAttemptAt().isEqual(now)) {
-                continue;
-            }
+            if (!enabledChannels.contains(notification.channel())) continue;
             UUID token = UUID.randomUUID();
             int updated = db.update("""
                     UPDATE dbo.booking_notifications
@@ -179,5 +179,13 @@ public class JdbcBookingNotificationStore implements BookingNotificationStore {
     private record NotificationRow(UUID requestId, BookingNotificationChannel channel, long bookingVersion,
                                    OffsetDateTime slotStartsAt, String status, int attemptCount,
                                    OffsetDateTime leaseUntil, UUID leaseToken, OffsetDateTime nextAttemptAt,
-                                   OffsetDateTime expiresAt) { }
+                                   OffsetDateTime expiresAt) {
+        private boolean isDue(OffsetDateTime now) {
+            return switch (status) {
+                case "PENDING", "RETRY" -> !nextAttemptAt.isAfter(now);
+                case "PROCESSING" -> !leaseUntil.isAfter(now);
+                default -> false;
+            };
+        }
+    }
 }

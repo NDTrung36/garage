@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống Garage MVP
 
-Ngày cập nhật: 18/11/2026. Source đã có identity, catalog service, quản lý lịch/slot; guest booking và lookup public đang được triển khai. Các use case repair, inventory và billing còn lại theo các plan riêng.
+Ngày cập nhật: 21/11/2026. Source có hợp đồng cho identity, catalog, lịch, guest booking/lookup, repair, inventory, billing và xác nhận booking SMS/Zalo. SQL Server IT của notification và gửi eSMS thật chưa nghiệm thu; xem [kế hoạch và handoff](plans/xac-nhan-dat-lich-sms-zalo-plan.md).
 
 Tham chiếu: [đặc tả nghiệp vụ](requirements.md), [ERD SQL Server](erd.md).
 

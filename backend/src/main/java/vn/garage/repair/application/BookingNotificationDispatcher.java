@@ -63,7 +63,7 @@ public class BookingNotificationDispatcher {
         writes.execute(() -> {
             switch (result.outcome()) {
                 case ACCEPTED -> notifications.markAccepted(notification.leaseToken(),
-                        safeProviderId(result.providerMessageId()), result.resultCode(), now);
+                        result.providerMessageId(), result.resultCode(), now);
                 case FAILED -> notifications.markFailed(notification.leaseToken(), result.resultCode(), now);
                 case UNKNOWN -> notifications.markUnknown(notification.leaseToken(), result.resultCode(), now);
                 case RETRY -> retryOrFinish(notification, result.resultCode(), now);
@@ -85,12 +85,6 @@ public class BookingNotificationDispatcher {
             return;
         }
         notifications.markRetry(notification.leaseToken(), resultCode, nextAttempt, now);
-    }
-
-    private static String safeProviderId(String providerId) {
-        if (providerId == null || providerId.isBlank() || providerId.length() > 100
-                || !providerId.matches("[A-Za-z0-9_-]+")) return null;
-        return providerId;
     }
 
     private OffsetDateTime now() {

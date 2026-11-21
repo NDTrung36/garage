@@ -1,6 +1,7 @@
 package vn.garage.repair.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -9,6 +10,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
@@ -78,6 +81,26 @@ class EsmsBookingNotificationSenderTest {
         server.verify();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"CodeResult\":\"100\"}",
+            "{\"CodeResult\":\"100\",\"SMSID\":\"\"}",
+            "{\"CodeResult\":\"100\",\"SMSID\":\"invalid id\"}"
+    })
+    void reconcilesSuccessWithoutUsableMessageId(String response) {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(SMS_ENDPOINT)).andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
+        var sender = new EsmsBookingNotificationSender(configuration(true, false), builder);
+
+        var result = sender.send(notification(UUID.randomUUID(), BookingNotificationChannel.SMS));
+
+        assertEquals(Outcome.UNKNOWN, result.outcome());
+        assertEquals("100", result.resultCode());
+        assertNull(result.providerMessageId());
+        server.verify();
+    }
+
     private static BookingNotificationConfiguration configuration(boolean sms, boolean zalo) {
         var environment = new MockEnvironment()
                 .withProperty("garage.notifications.esms.api-key", "api-test")
@@ -95,7 +118,7 @@ class EsmsBookingNotificationSenderTest {
 
     private static Notification notification(UUID requestId, BookingNotificationChannel channel) {
         return new Notification(7, requestId, channel, 1, UUID.randomUUID(), "BK-23456789ABCD",
-                "+84912345678", OffsetDateTime.parse("2031-01-06T09:00:00+07:00"),
-                OffsetDateTime.parse("2031-01-06T09:15:00+07:00"));
+                "+84912345678", OffsetDateTime.parse("2031-01-06T09:00:00Z"),
+                OffsetDateTime.parse("2031-01-06T09:15:00Z"));
     }
 }

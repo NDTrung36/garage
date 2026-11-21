@@ -43,11 +43,15 @@ public class EsmsBookingNotificationSender implements BookingNotificationSender 
             if (response == null || response.codeResult() == null) {
                 return new SendResult(Outcome.RETRY, "INVALID_PROVIDER_RESPONSE", null);
             }
-            if (response.codeResult().equals("100") && response.smsId() != null && !response.smsId().isBlank()) {
-                return new SendResult(Outcome.ACCEPTED, "100", response.smsId());
+            if (response.codeResult().equals("100")) {
+                String id = response.smsId();
+                if (id == null || !id.matches("[A-Za-z0-9_-]{1,100}")) {
+                    return new SendResult(Outcome.UNKNOWN, "100", null);
+                }
+                return new SendResult(Outcome.ACCEPTED, "100", id);
             }
             if (response.codeResult().equals("124")) {
-                return new SendResult(Outcome.UNKNOWN, "124", response.smsId());
+                return new SendResult(Outcome.UNKNOWN, "124", null);
             }
             return new SendResult(Outcome.FAILED, safeCode(response.codeResult()), null);
         } catch (HttpStatusCodeException failure) {
