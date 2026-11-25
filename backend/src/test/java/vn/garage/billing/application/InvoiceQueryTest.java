@@ -8,8 +8,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import vn.garage.billing.domain.InvoiceStore;
 import vn.garage.identity.application.StaffDirectory;
-import vn.garage.repair.application.RepairInvoiceLines;
-import vn.garage.repair.domain.RepairTotals;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -17,7 +15,7 @@ import static org.mockito.Mockito.*;
 class InvoiceQueryTest {
     private static final OffsetDateTime ISSUED_AT = OffsetDateTime.parse("2026-11-19T08:00:00+07:00");
     private final InvoiceStore store = mock(InvoiceStore.class);
-    private final RepairInvoiceLines repairLines = mock(RepairInvoiceLines.class);
+    private final InvoiceLineReader repairLines = mock(InvoiceLineReader.class);
     private final StaffDirectory staff = mock(StaffDirectory.class);
     private final InvoiceQuery query = new InvoiceQuery(store, repairLines, staff);
 
@@ -43,7 +41,7 @@ class InvoiceQueryTest {
         when(store.findById(7)).thenReturn(Optional.of(new InvoiceStore.Details(
                 entry(52, "PAID"), 1, 52L, "CASH", 41L, ISSUED_AT)));
         when(staff.displayNames(List.of(41L))).thenReturn(Map.of(41L, "Nhân viên"));
-        var line = new RepairInvoiceLines.Line("11", RepairTotals.Type.LABOR, "Công sửa", "giờ", "0.500", 101, 51);
+        var line = new InvoiceLineReader.Line("11", "LABOR", "Công sửa", "giờ", "0.500", 101, 51);
         when(repairLines.forCompletedOrder(19)).thenReturn(List.of(line));
 
         var detail = query.detail(7);

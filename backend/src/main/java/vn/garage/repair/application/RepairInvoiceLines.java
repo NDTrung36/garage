@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.garage.billing.application.InvoiceLineReader;
 import vn.garage.repair.domain.RepairLaborRepository;
 import vn.garage.repair.domain.RepairOrderStore;
 import vn.garage.repair.domain.RepairPartRepository;
@@ -11,7 +12,7 @@ import vn.garage.repair.domain.RepairStatus;
 import vn.garage.repair.domain.RepairTotals;
 
 @Service
-public class RepairInvoiceLines {
+public class RepairInvoiceLines implements InvoiceLineReader {
     private final RepairOrderStore orders;
     private final RepairLaborRepository labor;
     private final RepairPartRepository parts;
@@ -22,29 +23,28 @@ public class RepairInvoiceLines {
         this.parts = parts;
     }
 
+    @Override
     @Transactional(readOnly = true)
-    public List<Line> forCompletedOrder(long orderId) {
-        var order = orders.findById(orderId).orElseThrow(RepairCompletionService.InconsistentRepair::new);
+    public List<InvoiceLineReader.Line> forCompletedOrder(long orderId) {
+        var order = orders.findById(orderId).orElseThrow(InvoiceLineReader.InconsistentInvoiceData::new);
         if (order.status() != RepairStatus.COMPLETED) {
-            throw new RepairCompletionService.InconsistentRepair();
+            throw new InvoiceLineReader.InconsistentInvoiceData();
         }
         // Both repositories return rows in ascending ID order. The labor query excludes voided rows.
-        List<Line> lines = new ArrayList<>();
+        List<InvoiceLineReader.Line> lines = new ArrayList<>();
         for (var item : labor.laborItems(orderId)) {
-            lines.add(new Line(Long.toString(item.id()), RepairTotals.Type.LABOR, item.description(), item.unit(),
-                    item.quantity().setScale(3).toPlainString(), item.unitPrice().longValueExact(),
-                    item.lineTotal().longValueExact()));
+            lines.add(new InvoiceLineReader.Line(Long.toString(item.id()), RepairTotals.Type.LABOR.name(),
+                    item.description(), item.unit(), item.quantity().setScale(3).toPlainString(),
+                    item.unitPrice().longValueExact(), item.lineTotal().longValueExact()));
         }
         for (var item : parts.partItems(orderId)) {
             if (item.quantity().signum() == 0) continue;
             var amount = new RepairTotals.Line(RepairTotals.Type.PART, item.quantity(), item.unitPrice(), false)
                     .lineTotal();
-            lines.add(new Line(Long.toString(item.id()), RepairTotals.Type.PART, item.description(), item.unit(),
-                    item.quantity().setScale(3).toPlainString(), item.unitPrice().longValueExact(), amount.longValueExact()));
+            lines.add(new InvoiceLineReader.Line(Long.toString(item.id()), RepairTotals.Type.PART.name(),
+                    item.description(), item.unit(), item.quantity().setScale(3).toPlainString(),
+                    item.unitPrice().longValueExact(), amount.longValueExact()));
         }
         return List.copyOf(lines);
     }
-
-    public record Line(String id, RepairTotals.Type type, String description, String unit,
-                       String quantity, long unitPrice, long lineTotal) { }
 }

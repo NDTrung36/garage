@@ -31,6 +31,7 @@ public class SecurityConfiguration {
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, SessionValidityService validity, HttpSessionCsrfTokenRepository csrfRepo,
             Clock clock, ObjectMapper objectMapper, Environment environment) throws Exception {
         var csrfHandler = new CsrfTokenRequestAttributeHandler();
+        boolean secureCookie = Boolean.parseBoolean(environment.getProperty("server.servlet.session.cookie.secure", "false"));
         http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepo).csrfTokenRequestHandler(csrfHandler)
                 .ignoringRequestMatchers(exact("POST", "/api/public/bookings"), exact("POST", "/api/public/lookups")))
             .formLogin(form -> form.disable()).httpBasic(basic -> basic.disable()).logout(logout -> logout.disable())
@@ -48,16 +49,15 @@ public class SecurityConfiguration {
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/staff/**").hasAnyRole("ADMIN", "STAFF")
                 .anyRequest().denyAll())
-            .addFilterAfter(new SessionValidityFilter(validity), AnonymousAuthenticationFilter.class);
-        http.addFilterAfter(new LoginRateLimitFilter(), CsrfFilter.class);
+            .addFilterAfter(new SessionValidityFilter(validity, secureCookie), AnonymousAuthenticationFilter.class);
         Set<String> trusted = Arrays.stream(environment.getProperty("garage.public.trusted-proxies", "").split(","))
                 .map(String::trim).filter(value -> !value.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
-        http.addFilterAfter(new PublicBookingRateLimitFilter(trusted, clock, objectMapper), LoginRateLimitFilter.class);
+        http.addFilterAfter(new PublicBookingRateLimitFilter(trusted, clock, objectMapper), CsrfFilter.class);
         return http.build();
     }
 
     private static void writeError(jakarta.servlet.http.HttpServletResponse response, int status, String code, String message) throws java.io.IOException {
-        response.setStatus(status); response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setStatus(status); response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write("{\"code\":\"" + code + "\",\"message\":\"" + message + "\"}");
     }
     private static RequestMatcher exact(String method, String path) {

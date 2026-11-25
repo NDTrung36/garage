@@ -3,18 +3,22 @@ package vn.garage.identity.api;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import vn.garage.identity.infrastructure.GaragePrincipal;
-import org.springframework.security.authentication.BadCredentialsException;
+import vn.garage.identity.infrastructure.LoginRateLimiter;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -25,7 +29,18 @@ import jakarta.validation.constraints.Size;
 public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final HttpSessionCsrfTokenRepository csrfRepository;
-    public AuthController(AuthenticationManager authenticationManager, HttpSessionCsrfTokenRepository csrfRepository) { this.authenticationManager = authenticationManager; this.csrfRepository = csrfRepository; }
+    private final LoginRateLimiter loginRateLimiter;
+    private final boolean secureCookie;
+
+    public AuthController(AuthenticationManager authenticationManager,
+                          HttpSessionCsrfTokenRepository csrfRepository,
+                          LoginRateLimiter loginRateLimiter,
+                          @Value("${server.servlet.session.cookie.secure:false}") boolean secureCookie) {
+        this.authenticationManager = authenticationManager;
+        this.csrfRepository = csrfRepository;
+        this.loginRateLimiter = loginRateLimiter;
+        this.secureCookie = secureCookie;
+    }
 
     @GetMapping("/csrf")
     public ResponseEntity<Map<String, String>> csrf(CsrfToken token) {
@@ -36,22 +51,25 @@ public class AuthController {
     public record UserResponse(String id, String username, String displayName, String role) { }
 
     @PostMapping("/login")
-    public UserResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+    public ResponseEntity<UserResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+        loginRateLimiter.checkAllowed(request, body.username());
         Authentication auth;
         try {
             auth = authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(body.username(), body.password()));
-        } catch (org.springframework.security.authentication.BadCredentialsException ex) {
-            throw new BadCredentialsException("INVALID_CREDENTIALS");
-        } catch (org.springframework.security.authentication.AuthenticationServiceException ex) {
+        } catch (AuthenticationServiceException ex) {
             throw ex;
+        } catch (AuthenticationException ex) {
+            loginRateLimiter.recordFailure(request, body.username());
+            throw new BadCredentialsException("INVALID_CREDENTIALS");
         }
+        loginRateLimiter.clearFailures(request, body.username());
         request.changeSessionId();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(auth);
         SecurityContextHolder.setContext(context);
         request.getSession(true).setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
         csrfRepository.saveToken(null, request, null);
-        return response(auth);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response(auth));
     }
 
     @GetMapping("/me")
@@ -64,8 +82,8 @@ public class AuthController {
         csrfRepository.saveToken(null, request, response);
         SecurityContextHolder.clearContext();
         if (request.getSession(false) != null) request.getSession(false).invalidate();
-        response.addHeader("Set-Cookie", "JSESSIONID=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
-        return ResponseEntity.noContent().build();
+        response.addHeader("Set-Cookie", "JSESSIONID=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" + (secureCookie ? "; Secure" : ""));
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     private UserResponse response(Authentication auth) {

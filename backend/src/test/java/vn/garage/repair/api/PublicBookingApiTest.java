@@ -32,7 +32,7 @@ import vn.garage.repair.infrastructure.BookingNotificationConfiguration;
 import vn.garage.repair.domain.BookingNotificationChannel;
 
 @WebMvcTest({PublicBookingController.class, PublicSlotsController.class})
-@Import({SecurityConfiguration.class, PublicBookingApiTest.ClockConfig.class})
+@Import({SecurityConfiguration.class, PublicBookingErrors.class, RepairErrors.class, ScheduleErrors.class, PublicBookingApiTest.ClockConfig.class})
 class PublicBookingApiTest {
     private static final String BOOKING_KEY = "123e4567-e89b-12d3-a456-426614174000";
 
@@ -135,6 +135,21 @@ class PublicBookingApiTest {
 
     @Test @WithAnonymousUser void staffRouteStillRequiresAuthentication() throws Exception {
         mvc.perform(get("/api/staff/bookings")).andExpect(status().isUnauthorized());
+    }
+
+    @Test @WithAnonymousUser void publicBookingErrorsTakePrecedenceOverRepairErrors() throws Exception {
+        when(bookings.create(any(GuestBookingRequest.class), eq(BOOKING_KEY)))
+                .thenThrow(new IllegalArgumentException("SLOT_UNAVAILABLE"))
+                .thenThrow(new IllegalArgumentException("SLOT_FULL"));
+
+        mvc.perform(validBooking().header("Idempotency-Key", BOOKING_KEY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").value("Khung giờ hiện không khả dụng. Vui lòng chọn giờ khác."));
+        mvc.perform(validBooking().header("Idempotency-Key", BOOKING_KEY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_FULL"))
+                .andExpect(jsonPath("$.message").value("Khung giờ đã hết chỗ. Vui lòng chọn giờ khác."));
     }
 
     private static MockHttpServletRequestBuilder validBooking() {

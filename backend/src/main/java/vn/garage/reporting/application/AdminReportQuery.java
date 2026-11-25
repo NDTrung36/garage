@@ -1,5 +1,6 @@
 package vn.garage.reporting.application;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -11,16 +12,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AdminReportQuery {
     private static final ZoneId GARAGE_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final BigDecimal MAX_LOW_STOCK_THRESHOLD = new BigDecimal("1000000");
     private final JdbcTemplate db;
 
     public AdminReportQuery(JdbcTemplate db) { this.db = db; }
 
     @Transactional(readOnly = true)
-    public Report load(LocalDate from, LocalDate through, int lowStockThreshold) {
+    public Report load(LocalDate from, LocalDate through, BigDecimal lowStockThreshold) {
         if (from == null || through == null || through.isBefore(from)
-                || through.isAfter(from.plusDays(365)) || lowStockThreshold < 0 || lowStockThreshold > 1_000_000) {
+                || through.isAfter(from.plusDays(365)) || lowStockThreshold == null
+                || lowStockThreshold.compareTo(BigDecimal.ZERO) < 0
+                || lowStockThreshold.compareTo(MAX_LOW_STOCK_THRESHOLD) > 0
+                || lowStockThreshold.stripTrailingZeros().scale() > 3) {
             throw new IllegalArgumentException("INVALID_REPORT_FILTER");
         }
+        BigDecimal normalizedThreshold = lowStockThreshold.stripTrailingZeros();
+        if (normalizedThreshold.scale() < 0) normalizedThreshold = normalizedThreshold.setScale(0);
         OffsetDateTime start = from.atStartOfDay(GARAGE_ZONE).toOffsetDateTime();
         OffsetDateTime end = through.plusDays(1).atStartOfDay(GARAGE_ZONE).toOffsetDateTime();
         var bookings = db.query("""
@@ -51,11 +58,11 @@ public class AdminReportQuery {
                 FROM dbo.parts WHERE active=1 AND stock_quantity<=?
                 ORDER BY stock_quantity, name, id
                 """, (rs, row) -> new LowStockPart(rs.getString("code"), rs.getString("name"), rs.getString("unit"),
-                rs.getString("vehicle_type"), rs.getBigDecimal("stock_quantity")), lowStockThreshold);
-        return new Report(from, through, lowStockThreshold, bookings, revenue, services, lowStock);
+                rs.getString("vehicle_type"), rs.getBigDecimal("stock_quantity")), normalizedThreshold);
+        return new Report(from, through, normalizedThreshold, bookings, revenue, services, lowStock);
     }
 
-    public record Report(LocalDate from, LocalDate through, int lowStockThreshold, List<BookingCount> bookings,
+    public record Report(LocalDate from, LocalDate through, BigDecimal lowStockThreshold, List<BookingCount> bookings,
                          Revenue revenue, List<PopularService> popularServices, List<LowStockPart> lowStockParts) { }
     public record BookingCount(LocalDate date, String status, String source, String vehicleType, long count) { }
     public record Revenue(long paidTotal, long paidCount, long unpaidTotal, long unpaidCount) { }

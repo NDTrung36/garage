@@ -57,20 +57,22 @@ export function useStockCommand(userId: string, onSuccess: () => Promise<void>, 
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (cause instanceof ApiError && cause.status === 409) onConflict?.(cause);
-      if (cause instanceof ApiError && [400, 404, 409, 422].includes(cause.status)
-          && cause.code !== 'IDEMPOTENCY_CONFLICT' && cause.code !== 'CSRF_UNAVAILABLE') {
+      const deterministicFailure = cause instanceof ApiError
+        && (([400, 404, 409, 422].includes(cause.status) && cause.code !== 'CSRF_UNAVAILABLE')
+          || (cause.status === 403 && cause.code !== 'CSRF_INVALID' && cause.code !== 'CSRF_UNAVAILABLE'));
+      if (deterministicFailure) {
         sessionStorage.removeItem(storageKey);
         setAttempt(null);
-        setMessage(cause.message);
+        setMessage(cause.status === 403
+          ? 'Tài khoản không có quyền thực hiện thao tác này.'
+          : cause.message);
       } else {
         const waitMs = cause instanceof ApiError ? cause.retryAfterMs ?? 0 : 0;
         const retry = { ...current, retryAt: Date.now() + waitMs };
         setAttempt(retry);
         try { sessionStorage.setItem(storageKey, JSON.stringify(retry)); } catch { /* Key and payload were already saved. */ }
         setMessage(cause instanceof ApiError && cause.status === 403
-          ? cause.code === 'CSRF_INVALID' || cause.code === 'CSRF_UNAVAILABLE'
-            ? 'Mã bảo mật đã hết hạn. Thử lại cùng yêu cầu sau khi kiểm tra dữ liệu.'
-            : 'Tài khoản không có quyền thực hiện thao tác này.'
+          ? 'Mã bảo mật đã hết hạn. Thử lại cùng yêu cầu sau khi kiểm tra dữ liệu.'
           : 'Chưa xác nhận kết quả lệnh kho. Gửi lại yêu cầu đã lưu để đối soát.');
       }
     } finally { request.current = null; if (!controller.signal.aborted) setBusy(false); }
