@@ -79,6 +79,14 @@ class PublicBookingApiTest {
                                  "serviceIds":["7"],"slotId":"2","notificationChannel":"EMAIL"}
                                 """))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_NOTIFICATION_CHANNEL"));
+        // Disabled channel (ZALO not in availableChannels=[SMS]) must also be rejected before booking
+        mvc.perform(post("/api/public/bookings").header("Idempotency-Key", BOOKING_KEY)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"contact":{"fullName":"Nguyễn Văn An","phone":"0912345678"},
+                                 "vehicle":{"type":"MOTORBIKE","plateNumber":"59A1-123.45"},
+                                 "serviceIds":["7"],"slotId":"2","notificationChannel":"ZALO"}
+                                """))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_NOTIFICATION_CHANNEL"));
         verifyNoInteractions(bookings);
     }
 

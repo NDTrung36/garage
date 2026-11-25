@@ -31,8 +31,10 @@ class UserManagementServiceTest {
         try { var id=UserEntity.class.getDeclaredField("id"); id.setAccessible(true); id.set(actor,1L); id.set(target,2L); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
         when(users.findById(1L)).thenReturn(Optional.of(actor)); when(users.findById(2L)).thenReturn(Optional.of(target));
         when(users.countByActiveTrueAndRole("ADMIN")).thenReturn(2L); when(users.saveAndFlush(target)).thenReturn(target);
-        var result=new UserManagementService(users,encoder).update(1,2,new UserManagementService.Update(null,"STAFF",null,0L));
+        var audit = mock(vn.garage.support.audit.AuditWriter.class);
+        var result=new UserManagementService(users,encoder,audit).update(1,2,new UserManagementService.Update(null,"STAFF",null,0L));
         assertEquals("STAFF",result.role()); assertEquals(1,target.getAuthVersion());
+        verify(audit).write(eq(1L), eq("USER_UPDATED"), eq("USER"), eq(2L), isNull(), any(), eq(result));
     }
 
     @Test void reportsMissingTargetAsNotFound() {

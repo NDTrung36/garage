@@ -141,19 +141,27 @@ class InventoryApiTest {
 
     @Test
     void mapsMissingAndLockedUnitErrors() throws Exception {
-        when(repository.update(eq(20L), any(), any(), any(), any(), any(), eq(0L))).thenReturn(java.util.Optional.empty());
+        when(repository.updateWithBefore(eq(20L), any(), any(), any(), any(), any(), eq(0L))).thenReturn(java.util.Optional.empty());
         mvc.perform(patch("/api/admin/parts/20").principal(admin).contentType(MediaType.APPLICATION_JSON).content("""
                 {"name":"Dầu","expectedVersion":0}
                 """))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PART_NOT_FOUND"));
 
-        when(repository.findById(21L)).thenReturn(java.util.Optional.of(view("21", "OIL")));
-        when(repository.update(eq(21L), any(), any(), any(), any(), any(), eq(0L)))
-                .thenThrow(new PartCatalog.UnitLocked());
+        when(repository.updateWithBefore(eq(21L), any(), any(), any(), any(), any(), eq(0L)))
+                .thenThrow(new vn.garage.inventory.domain.PartRepository.UnitLocked());
         mvc.perform(patch("/api/admin/parts/21").principal(admin).contentType(MediaType.APPLICATION_JSON).content("""
                 {"unit":"Bình","expectedVersion":0}
                 """))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PART_UNIT_LOCKED"));
+
+        when(repository.updateWithBefore(eq(22L), any(), any(), any(), any(), any(), eq(0L)))
+                .thenThrow(new vn.garage.support.transaction.SqlServerWriteTransactions.LockTimeoutException(new RuntimeException()));
+        mvc.perform(patch("/api/admin/parts/22").principal(admin).contentType(MediaType.APPLICATION_JSON).content("""
+                {"name":"Dầu","expectedVersion":0}
+                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", "1"))
+                .andExpect(jsonPath("$.code").value("REQUEST_IN_PROGRESS"));
     }
 
     @Test

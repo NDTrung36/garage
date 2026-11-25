@@ -24,10 +24,13 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
     return new URLSearchParams(window.location.search).get('slotId') || '';
   });
   const [submitting, setSubmitting] = useState(false);
+  const [retryAt, setRetryAt] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [error, setError] = useState('');
   const [result, setResult] = useState<BookingResult | null>(null);
   const [copied, setCopied] = useState(false);
   const attempt = useRef<{ key: string; body: string } | null>(null);
+  const inFlight = useRef(false);
   const { vehicleType, date } = query;
   const current = availability?.query === query ? availability : null;
   const services = current?.services ?? [];
@@ -35,8 +38,20 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
   const loading = Boolean(date && !current);
   const availableIds = new Set(services.map((service) => service.id));
   const selectionChanged = current && !current.error && selectedServices.some((id) => !availableIds.has(id));
-  const canSubmit = !submitting && !selectionChanged && slots.some((slot) => slot.id === slotId)
+  const waitSeconds = retryAt > nowMs ? Math.ceil((retryAt - nowMs) / 1000) : 0;
+  const canSubmit = !submitting && waitSeconds === 0 && !selectionChanged && slots.some((slot) => slot.id === slotId)
     && selectedServices.length > 0;
+
+  useEffect(() => {
+    if (retryAt <= Date.now()) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      const currentTime = Date.now();
+      setNowMs(currentTime);
+      if (currentTime >= retryAt) window.clearInterval(timer);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
 
   useEffect(() => {
     if (!query.date) return;
@@ -77,30 +92,38 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit) return;
-    setError('');
+    if (!canSubmit || inFlight.current) return;
     const form = new FormData(event.currentTarget);
+    const fullName = String(form.get('fullName') ?? '').trim();
+    const phone = String(form.get('phone') ?? '').trim();
+    const plateNumber = String(form.get('plateNumber') ?? '').trim();
+    if (fullName.length < 2) { setError('Họ tên phải có ít nhất 2 ký tự.'); return; }
+    if (!plateNumber || plateNumber.length > 20) { setError('Biển số xe không hợp lệ (tối đa 20 ký tự).'); return; }
+    setError('');
     const payload: BookingPayload = {
-      contact: { fullName: String(form.get('fullName') ?? ''), phone: String(form.get('phone') ?? '') },
-      vehicle: { type: vehicleType, plateNumber: String(form.get('plateNumber') ?? ''),
-        brand: String(form.get('brand') ?? '') || undefined, model: String(form.get('model') ?? '') || undefined },
+      contact: { fullName, phone },
+      vehicle: { type: vehicleType, plateNumber,
+        brand: String(form.get('brand') ?? '').trim() || undefined, model: String(form.get('model') ?? '').trim() || undefined },
       serviceIds: [...selectedServices].sort(), slotId,
-      note: String(form.get('note') ?? '') || undefined,
+      note: String(form.get('note') ?? '').trim() || undefined,
       notificationChannel: notificationChannel || undefined,
     };
     const body = JSON.stringify(payload);
     if (!attempt.current || attempt.current.body !== body) attempt.current = { key: crypto.randomUUID(), body };
+    inFlight.current = true;
     setSubmitting(true);
     try {
       const booked = await createBooking(payload, attempt.current.key);
       setResult(booked); attempt.current = null;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không đặt được lịch. Vui lòng thử lại.');
-      if (cause instanceof PublicApiError
-        && ['SLOT_FULL', 'SLOT_UNAVAILABLE', 'SERVICE_NOT_AVAILABLE'].includes(cause.code ?? '')) {
-        reloadAvailability();
+      if (cause instanceof PublicApiError) {
+        if (cause.retryAfterMs && cause.retryAfterMs > 0) setRetryAt(Date.now() + cause.retryAfterMs);
+        if (['SLOT_FULL', 'SLOT_UNAVAILABLE', 'SERVICE_NOT_AVAILABLE'].includes(cause.code ?? '')) {
+          reloadAvailability();
+        }
       }
-    } finally { setSubmitting(false); }
+    } finally { inFlight.current = false; setSubmitting(false); }
   }
 
   if (result) return <main className="public-shell"><section className="public-card success-card"><div className="success-icon">✓</div><p className="eyebrow">ĐẶT LỊCH THÀNH CÔNG</p><h1>Mã đặt lịch của bạn</h1><p className="booking-code">{result.bookingCode}</p><p>Hãy lưu mã này để tra cứu lịch hẹn.</p><button className="outline" onClick={() => { void navigator.clipboard.writeText(result.bookingCode).then(() => setCopied(true)).catch(() => setCopied(false)); }}>{copied ? 'Đã sao chép mã' : 'Sao chép mã'}</button><dl className="summary-list"><div><dt>Thời gian</dt><dd>{formatGarageTime(result.startsAt)}</dd></div><div><dt>Loại xe</dt><dd>{result.vehicleType === 'CAR' ? 'Ô tô' : 'Xe máy'}</dd></div><div><dt>Dịch vụ</dt><dd>{result.services.map((service) => service.name).join(', ')}</dd></div><div><dt>Giá tham khảo</dt><dd>{result.referenceTotal.toLocaleString('vi-VN')} ₫</dd></div></dl><button onClick={() => onNavigate('/lookup')}>Tra cứu lịch hẹn</button></section></main>;
@@ -125,7 +148,7 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
       <fieldset><legend>Khung giờ</legend>{loading ? <p>Đang tải khung giờ…</p> : slots.length === 0 ? <p>Ngày này chưa có khung giờ trống. Hãy chọn ngày khác.</p> : <div className="slot-options">{slots.map((slot) => <label className={`slot-choice ${slotId === slot.id ? 'selected' : ''}`} key={slot.id}><input type="radio" name="slot" checked={slotId === slot.id} onChange={() => setSlotId(slot.id)} /><span>{formatGarageTime(slot.startsAt)}</span><small>Còn {slot.remainingCapacity} chỗ</small></label>)}</div>}</fieldset>
       </>}
       <h2>2. Thông tin liên hệ và phương tiện</h2>
-      <div className="form-grid"><label>Họ tên<input name="fullName" required minLength={2} maxLength={100} autoComplete="name" /></label><label>Số điện thoại<input name="phone" type="tel" required maxLength={40} autoComplete="tel" placeholder="0912 345 678" /></label><label>Biển số xe<input name="plateNumber" required maxLength={40} placeholder="Ví dụ: 59A1-123.45" /></label><label>Hãng xe<input name="brand" maxLength={100} /></label><label>Dòng xe<input name="model" maxLength={100} /></label></div>
+      <div className="form-grid"><label>Họ tên<input name="fullName" required minLength={2} maxLength={100} autoComplete="name" /></label><label>Số điện thoại<input name="phone" type="tel" required maxLength={40} autoComplete="tel" placeholder="0912 345 678" /></label><label>Biển số xe<input name="plateNumber" required maxLength={20} placeholder="Ví dụ: 59A1-123.45" /></label><label>Hãng xe<input name="brand" maxLength={100} /></label><label>Dòng xe<input name="model" maxLength={100} /></label></div>
       {notificationChannels.length > 0 && <fieldset>
         <legend>Nhận tin xác nhận</legend>
         <p className="muted">Tin được gửi đến số điện thoại bạn đã nhập ở trên.</p>
@@ -141,7 +164,7 @@ export function BookingPage({ onNavigate }: { onNavigate: (path: string) => void
       </fieldset>}
       <label>Ghi chú<textarea name="note" maxLength={1000} rows={3} placeholder="Mô tả ngắn tình trạng xe (không bắt buộc)" /></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="booking-actions"><span className="muted">Giá thực tế được xác nhận sau khi garage kiểm tra xe.</span><button disabled={!canSubmit}>{submitting ? 'Đang gửi…' : 'Xác nhận đặt lịch'}</button></div>
+      <div className="booking-actions"><span className="muted">Giá thực tế được xác nhận sau khi garage kiểm tra xe.</span><button disabled={!canSubmit}>{submitting ? 'Đang gửi…' : waitSeconds > 0 ? `Thử lại sau ${waitSeconds}s` : 'Xác nhận đặt lịch'}</button></div>
     </form>
   </main>;
 }

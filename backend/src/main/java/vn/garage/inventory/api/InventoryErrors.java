@@ -11,9 +11,16 @@ import vn.garage.inventory.application.StockCommands;
 import vn.garage.inventory.application.PartCatalog;
 import vn.garage.inventory.domain.StockQuantity;
 import vn.garage.support.idempotency.IdempotencyExecutor;
+import vn.garage.support.transaction.SqlServerWriteTransactions;
 
 @RestControllerAdvice(assignableTypes = {PartController.class, AdminStockController.class})
 public class InventoryErrors {
+    @ExceptionHandler({SqlServerWriteTransactions.LockTimeoutException.class,
+            SqlServerWriteTransactions.DeadlockRetriesExhaustedException.class})
+    public ResponseEntity<?> lockBusy() {
+        return ResponseEntity.status(503).header(HttpHeaders.RETRY_AFTER, "1")
+                .body(Map.of("code", "REQUEST_IN_PROGRESS", "message", "Dữ liệu phụ tùng đang được cập nhật. Vui lòng thử lại."));
+    }
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<?> inventoryConstraintConflict() {
         return ResponseEntity.status(409).body(Map.of("code", "INVENTORY_CONFLICT", "message", "Dữ liệu kho đã thay đổi hoặc đang được sử dụng."));

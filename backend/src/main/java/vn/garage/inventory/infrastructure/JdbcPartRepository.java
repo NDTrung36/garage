@@ -65,6 +65,14 @@ public class JdbcPartRepository implements PartRepository {
     @Transactional
     public Optional<PartView> update(long id, String name, String unit, String vehicleType,
                                      Long referencePrice, Boolean active, long expectedVersion) {
+        return updateWithBefore(id, name, unit, vehicleType, referencePrice, active, expectedVersion)
+                .map(PartRepository.UpdatedPart::after);
+    }
+
+    @Override
+    @Transactional
+    public Optional<PartRepository.UpdatedPart> updateWithBefore(long id, String name, String unit, String vehicleType,
+                                                                 Long referencePrice, Boolean active, long expectedVersion) {
         List<PartView> locked = db.query("SELECT " + COLUMNS + " FROM dbo.parts WITH (UPDLOCK,HOLDLOCK) WHERE id=?", ROW, id);
         if (locked.isEmpty()) return Optional.empty();
         PartView current = locked.getFirst();
@@ -79,7 +87,8 @@ public class JdbcPartRepository implements PartRepository {
                 vehicleType == null ? current.vehicleType() : vehicleType,
                 referencePrice == null ? current.referencePrice() : referencePrice,
                 active == null ? current.active() : active, id);
-        return Optional.of(db.queryForObject("SELECT " + COLUMNS + " FROM dbo.parts WHERE id=?", ROW, id));
+        PartView updated = db.queryForObject("SELECT " + COLUMNS + " FROM dbo.parts WHERE id=?", ROW, id);
+        return Optional.of(new PartRepository.UpdatedPart(current, updated));
     }
 
     @Override

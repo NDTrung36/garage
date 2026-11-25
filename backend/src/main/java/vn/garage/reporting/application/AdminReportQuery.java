@@ -5,17 +5,17 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.garage.reporting.domain.AdminReportStore;
 
 @Service
 public class AdminReportQuery {
     private static final ZoneId GARAGE_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final BigDecimal MAX_LOW_STOCK_THRESHOLD = new BigDecimal("1000000");
-    private final JdbcTemplate db;
+    private final AdminReportStore store;
 
-    public AdminReportQuery(JdbcTemplate db) { this.db = db; }
+    public AdminReportQuery(AdminReportStore store) { this.store = store; }
 
     @Transactional(readOnly = true)
     public Report load(LocalDate from, LocalDate through, BigDecimal lowStockThreshold) {
@@ -30,35 +30,17 @@ public class AdminReportQuery {
         if (normalizedThreshold.scale() < 0) normalizedThreshold = normalizedThreshold.setScale(0);
         OffsetDateTime start = from.atStartOfDay(GARAGE_ZONE).toOffsetDateTime();
         OffsetDateTime end = through.plusDays(1).atStartOfDay(GARAGE_ZONE).toOffsetDateTime();
-        var bookings = db.query("""
-                SELECT CAST(b.created_at AT TIME ZONE 'SE Asia Standard Time' AS date) AS report_date,
-                       b.status, b.source, b.vehicle_type_snapshot AS vehicle_type, COUNT_BIG(*) AS total
-                FROM dbo.bookings b WHERE b.created_at>=? AND b.created_at<?
-                GROUP BY CAST(b.created_at AT TIME ZONE 'SE Asia Standard Time' AS date),
-                         b.status, b.source, b.vehicle_type_snapshot
-                ORDER BY report_date, b.status, b.source, b.vehicle_type_snapshot
-                """, (rs, row) -> new BookingCount(rs.getObject("report_date", LocalDate.class),
-                rs.getString("status"), rs.getString("source"), rs.getString("vehicle_type"), rs.getLong("total")), start, end);
-        var revenue = db.queryForObject("""
-                SELECT COALESCE(SUM(CASE WHEN payment_status='PAID' AND paid_at>=? AND paid_at<? THEN paid_amount ELSE 0 END),0) AS paid_total,
-                       SUM(CASE WHEN payment_status='PAID' AND paid_at>=? AND paid_at<? THEN 1 ELSE 0 END) AS paid_count,
-                       COALESCE(SUM(CASE WHEN payment_status='UNPAID' AND issued_at>=? AND issued_at<? THEN total_amount ELSE 0 END),0) AS unpaid_total,
-                       SUM(CASE WHEN payment_status='UNPAID' AND issued_at>=? AND issued_at<? THEN 1 ELSE 0 END) AS unpaid_count
-                FROM dbo.invoices
-                """, (rs, row) -> new Revenue(rs.getLong("paid_total"), rs.getLong("paid_count"),
-                rs.getLong("unpaid_total"), rs.getLong("unpaid_count")), start, end, start, end, start, end, start, end);
-        var services = db.query("""
-                SELECT TOP (10) bs.service_name_snapshot AS service_name, COUNT_BIG(*) AS total
-                FROM dbo.booking_services bs JOIN dbo.bookings b ON b.id=bs.booking_id
-                WHERE b.created_at>=? AND b.created_at<?
-                GROUP BY bs.service_name_snapshot ORDER BY total DESC, service_name
-                """, (rs, row) -> new PopularService(rs.getString("service_name"), rs.getLong("total")), start, end);
-        var lowStock = db.query("""
-                SELECT code, name, unit, vehicle_type, stock_quantity
-                FROM dbo.parts WHERE active=1 AND stock_quantity<=?
-                ORDER BY stock_quantity, name, id
-                """, (rs, row) -> new LowStockPart(rs.getString("code"), rs.getString("name"), rs.getString("unit"),
-                rs.getString("vehicle_type"), rs.getBigDecimal("stock_quantity")), normalizedThreshold);
+        var bookings = store.bookingCounts(start, end).stream()
+                .map(row -> new BookingCount(row.date(), row.status(), row.source(), row.vehicleType(), row.count()))
+                .toList();
+        var rev = store.revenue(start, end);
+        var revenue = new Revenue(rev.paidTotal(), rev.paidCount(), rev.unpaidTotal(), rev.unpaidCount());
+        var services = store.popularServices(start, end).stream()
+                .map(row -> new PopularService(row.serviceName(), row.bookingCount()))
+                .toList();
+        var lowStock = store.lowStockParts(normalizedThreshold).stream()
+                .map(row -> new LowStockPart(row.code(), row.name(), row.unit(), row.vehicleType(), row.stockQuantity()))
+                .toList();
         return new Report(from, through, normalizedThreshold, bookings, revenue, services, lowStock);
     }
 
