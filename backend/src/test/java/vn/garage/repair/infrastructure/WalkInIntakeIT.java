@@ -26,7 +26,6 @@ import vn.garage.customer.application.CustomerVehicleOnboarding;
 import vn.garage.customer.domain.ContactAndVehicle;
 import vn.garage.customer.infrastructure.JdbcCustomerVehicleStore;
 import vn.garage.repair.application.VehicleIntakeService;
-import vn.garage.repair.domain.BookingStore;
 import vn.garage.repair.domain.RepairOrderStore;
 import vn.garage.support.idempotency.IdempotencyExecutor;
 import vn.garage.support.idempotency.JdbcIdempotencyStore;

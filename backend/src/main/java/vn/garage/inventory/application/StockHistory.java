@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.garage.inventory.domain.StockMovement;
 import vn.garage.inventory.domain.StockMovementRepository;
-import vn.garage.inventory.domain.StockQuantity;
 
 @Service
 public class StockHistory {

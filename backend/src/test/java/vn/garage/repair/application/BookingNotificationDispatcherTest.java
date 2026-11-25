@@ -35,7 +35,9 @@ class BookingNotificationDispatcherTest {
                 BookingNotificationChannel.SMS, 1, token, "BK-23456789ABCD", "+84912345678",
                 OffsetDateTime.parse("2031-01-06T09:00:00+07:00"),
                 OffsetDateTime.parse("2031-01-06T09:15:00+07:00"));
-        when(store.claimNext(anySet(), any(), any())).thenReturn(Optional.of(notification), Optional.empty());
+        when(store.claimNext(anySet(), any(), any()))
+                .thenReturn(Optional.of(notification))
+                .thenReturn(Optional.empty());
         when(sender.send(notification)).thenReturn(new BookingNotificationSender.SendResult(
                 BookingNotificationSender.Outcome.RETRY, "PROVIDER_UNAVAILABLE", null));
         var configuration = mock(BookingNotificationConfiguration.class);

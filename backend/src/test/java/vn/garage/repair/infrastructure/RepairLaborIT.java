@@ -2,7 +2,6 @@ package vn.garage.repair.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Clock;
@@ -25,11 +24,7 @@ import vn.garage.inventory.infrastructure.JdbcStockMovementRepository;
 import vn.garage.repair.application.RepairOrderQuery;
 import vn.garage.repair.application.RepairOrderService;
 import vn.garage.repair.application.RepairPartQuery;
-import vn.garage.repair.domain.BookingStore;
-import vn.garage.repair.domain.RepairLaborRepository;
 import vn.garage.repair.domain.RepairPartRepository;
-import vn.garage.repair.domain.RepairOrderStore;
-import vn.garage.repair.domain.RepairStatus;
 import vn.garage.repair.domain.RepairTotals;
 import vn.garage.repair.domain.RepairTotals.Type;
 import vn.garage.repair.domain.RepairTotals.Line;

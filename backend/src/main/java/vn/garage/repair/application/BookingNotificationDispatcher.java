@@ -5,7 +5,6 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import org.springframework.stereotype.Service;
-import vn.garage.repair.domain.BookingNotificationChannel;
 import vn.garage.repair.domain.BookingNotificationStore;
 import vn.garage.repair.infrastructure.BookingNotificationConfiguration;
 import vn.garage.support.transaction.SqlServerWriteTransactions;

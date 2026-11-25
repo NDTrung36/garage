@@ -23,3 +23,4 @@ Thumbs.db
 .cache/
 .npm-cache/
 .m2-cache/
+.playwright-mcp/
