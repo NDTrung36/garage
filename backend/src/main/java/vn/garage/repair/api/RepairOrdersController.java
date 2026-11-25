@@ -132,7 +132,8 @@ public class RepairOrdersController {
 
     private static Long optionalLong(ObjectNode object, String name) {
         JsonNode value = object.get(name);
-        if (value == null || value.isNull() || !value.isIntegralNumber() || !value.canConvertToLong())
+        if (value == null) return null;
+        if (value.isNull() || !value.isIntegralNumber() || !value.canConvertToLong())
             throw new IllegalArgumentException("INVALID_" + name.toUpperCase(java.util.Locale.ROOT));
         return value.longValue();
     }

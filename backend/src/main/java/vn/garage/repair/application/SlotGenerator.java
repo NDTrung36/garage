@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.garage.repair.domain.SchedulePolicy;
 import vn.garage.repair.domain.SlotPlan;
 import vn.garage.repair.domain.SlotPlan.Hours;
+import vn.garage.support.transaction.SqlServerWriteTransactions;
 
 @Service
 public class SlotGenerator {
@@ -35,10 +38,21 @@ public class SlotGenerator {
 
     private final JdbcTemplate db;
     private final Clock clock;
+    private final SqlServerWriteTransactions writes;
 
-    public SlotGenerator(JdbcTemplate db, Clock clock) {
+    @Autowired
+    public SlotGenerator(JdbcTemplate db, Clock clock, SqlServerWriteTransactions writes) {
         this.db = db;
         this.clock = clock;
+        this.writes = writes;
+    }
+
+    public SlotGenerator(JdbcTemplate db, Clock clock) {
+        this(db, clock, null);
+    }
+
+    private <T> T write(Supplier<T> work) {
+        return writes == null ? work.get() : writes.execute(work);
     }
 
     public record Settings(int slotMinutes, int minimumLeadMinutes, int maximumAdvanceDays,
@@ -62,10 +76,11 @@ public class SlotGenerator {
         public int status() { return status; }
     }
 
-    @Transactional
     public LocalDate regenerate() {
-        var settings = settings(true);
-        return reconcile(settings, now());
+        return write(() -> {
+            var settings = settings(true);
+            return reconcile(settings, now());
+        });
     }
 
     @Transactional(readOnly = true)
@@ -73,7 +88,6 @@ public class SlotGenerator {
         return new ScheduleSettings(settings(false), workingHours());
     }
 
-    @Transactional
     public ScheduleSettings updateSettings(Settings requested, List<Hours> hours, long expectedVersion) {
         Map<Integer, List<LocalTime[]>> grouped = new HashMap<>();
         for (Hours period : hours) {
@@ -85,17 +99,19 @@ public class SlotGenerator {
         }
         SchedulePolicy.validate(requested.slotMinutes(), requested.minimumLeadMinutes(),
                 requested.maximumAdvanceDays(), requested.carCapacity(), requested.motorbikeCapacity(), grouped);
-        requireVersion(expectedVersion, settings(true).version());
-        db.update("""
-                UPDATE dbo.garage_settings SET slot_minutes=?, minimum_lead_minutes=?,
-                    maximum_advance_days=?, car_capacity=?, motorbike_capacity=?, version=version+1, updated_at=
-                """ + UTC_NOW + " WHERE id=1", requested.slotMinutes(), requested.minimumLeadMinutes(),
-                requested.maximumAdvanceDays(), requested.carCapacity(), requested.motorbikeCapacity());
-        db.update("DELETE FROM dbo.working_hours");
-        db.batchUpdate("INSERT INTO dbo.working_hours(day_of_week,opens_at,closes_at) VALUES(?,?,?)",
-                hours.stream().map(h -> new Object[]{h.dayOfWeek(), h.opensAt(), h.closesAt()}).toList());
-        reconcile(settings(false), now());
-        return scheduleSettings();
+        return write(() -> {
+            requireVersion(expectedVersion, settings(true).version());
+            db.update("""
+                    UPDATE dbo.garage_settings SET slot_minutes=?, minimum_lead_minutes=?,
+                        maximum_advance_days=?, car_capacity=?, motorbike_capacity=?, version=version+1, updated_at=
+                    """ + UTC_NOW + " WHERE id=1", requested.slotMinutes(), requested.minimumLeadMinutes(),
+                    requested.maximumAdvanceDays(), requested.carCapacity(), requested.motorbikeCapacity());
+            db.update("DELETE FROM dbo.working_hours");
+            db.batchUpdate("INSERT INTO dbo.working_hours(day_of_week,opens_at,closes_at) VALUES(?,?,?)",
+                    hours.stream().map(h -> new Object[]{h.dayOfWeek(), h.opensAt(), h.closesAt()}).toList());
+            reconcile(settings(false), now());
+            return new ScheduleSettings(settings(false), workingHours());
+        });
     }
 
     @Transactional(readOnly = true)
@@ -108,36 +124,39 @@ public class SlotGenerator {
                 rs.getObject(2, LocalDate.class), rs.getString(3)), from, through);
     }
 
-    @Transactional
     public ClosedDate addClosedDate(LocalDate date, String reason, long expectedVersion) {
-        Settings settings = settings(true);
-        requireVersion(expectedVersion, settings.version());
-        var now = now();
-        if (date.isBefore(now.toLocalDate()) || reason.isBlank() || reason.trim().length() > 500) {
-            throw new IllegalArgumentException("INVALID_CLOSED_DATE");
-        }
-        try {
-            db.update("INSERT INTO dbo.calendar_exceptions(closed_date,reason) VALUES(?,?)", date, reason.trim());
-        } catch (DuplicateKeyException ex) {
-            throw new ScheduleException(409, "CLOSED_DATE_EXISTS");
-        }
-        advanceSettingsVersion();
-        reconcile(settings, now);
-        return closedDates(date, date).getFirst();
+        return write(() -> {
+            Settings settings = settings(true);
+            requireVersion(expectedVersion, settings.version());
+            var now = now();
+            if (date.isBefore(now.toLocalDate()) || reason.isBlank() || reason.trim().length() > 500) {
+                throw new IllegalArgumentException("INVALID_CLOSED_DATE");
+            }
+            try {
+                db.update("INSERT INTO dbo.calendar_exceptions(closed_date,reason) VALUES(?,?)", date, reason.trim());
+            } catch (DuplicateKeyException ex) {
+                throw new ScheduleException(409, "CLOSED_DATE_EXISTS");
+            }
+            advanceSettingsVersion();
+            reconcile(settings, now);
+            return closedDates(date, date).getFirst();
+        });
     }
 
-    @Transactional
     public void removeClosedDate(long id, long expectedVersion) {
-        Settings settings = settings(true);
-        requireVersion(expectedVersion, settings.version());
-        var now = now();
-        var dates = db.query("SELECT closed_date FROM dbo.calendar_exceptions WHERE id=?",
-                (rs, index) -> rs.getObject(1, LocalDate.class), id);
-        if (dates.isEmpty()) throw new ScheduleException(404, "CLOSED_DATE_NOT_FOUND");
-        if (dates.getFirst().isBefore(now.toLocalDate())) throw new ScheduleException(409, "PAST_CLOSED_DATE");
-        db.update("DELETE FROM dbo.calendar_exceptions WHERE id=?", id);
-        advanceSettingsVersion();
-        reconcile(settings, now);
+        write(() -> {
+            Settings settings = settings(true);
+            requireVersion(expectedVersion, settings.version());
+            var now = now();
+            var dates = db.query("SELECT closed_date FROM dbo.calendar_exceptions WHERE id=?",
+                    (rs, index) -> rs.getObject(1, LocalDate.class), id);
+            if (dates.isEmpty()) throw new ScheduleException(404, "CLOSED_DATE_NOT_FOUND");
+            if (dates.getFirst().isBefore(now.toLocalDate())) throw new ScheduleException(409, "PAST_CLOSED_DATE");
+            db.update("DELETE FROM dbo.calendar_exceptions WHERE id=?", id);
+            advanceSettingsVersion();
+            reconcile(settings, now);
+            return null;
+        });
     }
 
     @Transactional(readOnly = true)
@@ -150,32 +169,36 @@ public class SlotGenerator {
                 .stream().map(SlotView::adminView).toList();
     }
 
-    @Transactional
     public AdminSlot updateSlot(long id, boolean manualClosed, Integer override, long expectedVersion) {
-        Settings settings = settings(true);
-        var now = now();
         if (override != null && (override < 0 || override > 100)) {
             throw new IllegalArgumentException("INVALID_CAPACITY_OVERRIDE");
         }
-        lockSlots(firstInstant(now.toLocalDate()));
-        var matches = slotsById(id);
-        if (matches.isEmpty()) throw new ScheduleException(404, "SLOT_NOT_FOUND");
-        SlotView current = matches.getFirst();
-        requireVersion(expectedVersion, current.version());
-        if (!current.start().isAfter(now)) throw new ScheduleException(409, "SLOT_ALREADY_STARTED");
-        int defaultCapacity = current.type().equals("CAR") ? settings.carCapacity() : settings.motorbikeCapacity();
-        int capacity = override != null ? override
-                : current.capacityOverride() == null ? current.capacity() : defaultCapacity;
-        if (capacity < current.used()) throw new ScheduleException(409, "CAPACITY_BELOW_USAGE");
-        // Reconciliation decides whether the interval can open under the current working hours.
-        db.update("""
-                UPDATE dbo.appointment_slots SET manual_closed=?, capacity_override=?, capacity=?,
-                    version=version+1, updated_at=
-                """ + UTC_NOW + " WHERE id=?", manualClosed, override, capacity, id);
-        reconcile(settings, now);
-        var updated = slotsById(id);
-        // Clearing the last override may delete a slot outside the current template.
-        return updated.isEmpty() ? null : updated.getFirst().adminView();
+        return write(() -> {
+            Settings settings = settings(true);
+            var now = now();
+            LocalDate through = now.toLocalDate().plusDays(settings.maximumAdvanceDays());
+            // Upgrade garage_settings lock from U to X before locking appointment_slots to prevent conversion deadlock.
+            settings = advanceGeneratedThroughIfNeeded(settings, through);
+            lockSlots(firstInstant(now.toLocalDate()));
+            var matches = slotsById(id);
+            if (matches.isEmpty()) throw new ScheduleException(404, "SLOT_NOT_FOUND");
+            SlotView current = matches.getFirst();
+            requireVersion(expectedVersion, current.version());
+            if (!current.start().isAfter(now)) throw new ScheduleException(409, "SLOT_ALREADY_STARTED");
+            int defaultCapacity = current.type().equals("CAR") ? settings.carCapacity() : settings.motorbikeCapacity();
+            int capacity = override != null ? override
+                    : current.capacityOverride() == null ? current.capacity() : defaultCapacity;
+            if (capacity < current.used()) throw new ScheduleException(409, "CAPACITY_BELOW_USAGE");
+            // Reconciliation decides whether the interval can open under the current working hours.
+            db.update("""
+                    UPDATE dbo.appointment_slots SET manual_closed=?, capacity_override=?, capacity=?,
+                        version=version+1, updated_at=
+                    """ + UTC_NOW + " WHERE id=?", manualClosed, override, capacity, id);
+            reconcile(settings, now);
+            var updated = slotsById(id);
+            // Clearing the last override may delete a slot outside the current template.
+            return updated.isEmpty() ? null : updated.getFirst().adminView();
+        });
     }
 
     @Transactional(readOnly = true)
@@ -211,6 +234,9 @@ public class SlotGenerator {
         LocalDate through = today.plusDays(settings.maximumAdvanceDays());
         OffsetDateTime lowerBound = firstInstant(today);
 
+        // Upgrade garage_settings lock from U to X before locking appointment_slots to avoid conversion deadlock.
+        advanceGeneratedThroughIfNeeded(settings, through);
+
         // Settings serializes schedule writers. Lock existing slots by PK before looking up booking references.
         lockSlots(lowerBound);
         var existing = db.query("""
@@ -234,10 +260,14 @@ public class SlotGenerator {
         db.batchUpdate("INSERT INTO dbo.appointment_slots(starts_at,ends_at,vehicle_type,capacity) VALUES(?,?,?,?)",
                 changes.inserts().stream().map(row -> new Object[]{row.time().startsAt(), row.time().endsAt(),
                         row.time().vehicleType(), row.capacity()}).toList());
-        if (!through.equals(settings.generatedThrough())) {
-            db.update("UPDATE dbo.garage_settings SET generated_through=?, updated_at=" + UTC_NOW + " WHERE id=1", through);
-        }
         return through;
+    }
+
+    private Settings advanceGeneratedThroughIfNeeded(Settings settings, LocalDate through) {
+        if (through.equals(settings.generatedThrough())) return settings;
+        db.update("UPDATE dbo.garage_settings SET generated_through=?, updated_at=" + UTC_NOW + " WHERE id=1", through);
+        return new Settings(settings.slotMinutes(), settings.minimumLeadMinutes(), settings.maximumAdvanceDays(),
+                settings.carCapacity(), settings.motorbikeCapacity(), through, settings.version());
     }
 
     private Settings settings(boolean lock) {

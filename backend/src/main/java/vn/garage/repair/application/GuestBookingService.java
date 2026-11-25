@@ -57,27 +57,33 @@ public class GuestBookingService {
         this(db, idempotency, slots, services, customers, new ObjectMapper(), clock);
     }
 
+    private static final int BOOKING_CODE_ATTEMPTS = 3;
+
     public BookingResult create(GuestBookingRequest request, String requestKey) {
         Object fingerprint = request.notificationChannel() == null
                 ? LegacyBookingPayload.from(request)
                 : new SelectedChannelPayload(LegacyBookingPayload.from(request), request.notificationChannel());
         String hash = IdempotencyExecutor.hash(json, fingerprint);
-        try {
-            return idempotency.executeWithHash(SCOPE, requestKey, hash, BookingResult.class,
-                    () -> new IdempotencyExecutor.Response<>(201, createBooking(request))).body();
-        } catch (IdempotencyExecutor.ConflictException conflict) {
-            throw new IdempotencyConflictException(conflict);
-        } catch (vn.garage.support.transaction.SqlServerWriteTransactions.LockTimeoutException
-                 | vn.garage.support.transaction.SqlServerWriteTransactions.DeadlockRetriesExhaustedException timeout) {
-            throw new RequestInProgressException(timeout);
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return idempotency.executeWithHash(SCOPE, requestKey, hash, BookingResult.class,
+                        () -> new IdempotencyExecutor.Response<>(201, createBooking(request))).body();
+            } catch (BookingCodeCollisionException collision) {
+                if (attempt >= BOOKING_CODE_ATTEMPTS) throw collision;
+            } catch (IdempotencyExecutor.ConflictException conflict) {
+                throw new IdempotencyConflictException(conflict);
+            } catch (vn.garage.support.transaction.SqlServerWriteTransactions.LockTimeoutException
+                     | vn.garage.support.transaction.SqlServerWriteTransactions.DeadlockRetriesExhaustedException timeout) {
+                throw new RequestInProgressException(timeout);
+            }
         }
     }
 
     private BookingResult createBooking(GuestBookingRequest request) {
             var slot = slots.lockForBooking(request.slotId());
             OffsetDateTime now = OffsetDateTime.now(clock.withZone(GARAGE_ZONE));
-            BookingSlotPolicy.validate(slot.closed(), slot.vehicleType(), request.vehicleType(),
-                    slot.capacity(), 0, slot.startsAt(), now, slot.minimumLeadMinutes(), slot.maximumAdvanceDays());
+            BookingSlotPolicy.validateWindow(slot.closed(), slot.vehicleType(), request.vehicleType(),
+                    slot.startsAt(), now, slot.minimumLeadMinutes(), slot.maximumAdvanceDays());
             if (slots.plateAlreadyBooked(slot.id(), request.plateNormalized())) {
                 throw new BookingConflictException();
             }
@@ -94,14 +100,22 @@ public class GuestBookingService {
             var customerVehicle = customers.obtain(snapshot);
             snapshot = customerVehicle.snapshot();
             String code = newBookingCode();
-            Long bookingId = db.queryForObject("""
-                    INSERT dbo.bookings(code,customer_id,vehicle_id,slot_id,source,status,vehicle_type_snapshot,
-                        contact_name_snapshot,contact_phone_snapshot,plate_snapshot,plate_normalized_snapshot,
-                        brand_snapshot,model_snapshot,customer_note,created_by)
-                    OUTPUT INSERTED.id VALUES(?,?,?,?,'ONLINE','CONFIRMED',?,?,?,?,?,?,?,?,NULL)
-                    """, Long.class, code, customerVehicle.customerId(), customerVehicle.vehicleId(), slot.id(),
-                    snapshot.vehicleType(), snapshot.fullName(), snapshot.phoneE164(), snapshot.plateDisplay(),
-                    snapshot.plateNormalized(), snapshot.brand(), snapshot.model(), request.note());
+            Long bookingId;
+            try {
+                bookingId = db.queryForObject("""
+                        INSERT dbo.bookings(code,customer_id,vehicle_id,slot_id,source,status,vehicle_type_snapshot,
+                            contact_name_snapshot,contact_phone_snapshot,plate_snapshot,plate_normalized_snapshot,
+                            brand_snapshot,model_snapshot,customer_note,created_by)
+                        OUTPUT INSERTED.id VALUES(?,?,?,?,'ONLINE','CONFIRMED',?,?,?,?,?,?,?,?,NULL)
+                        """, Long.class, code, customerVehicle.customerId(), customerVehicle.vehicleId(), slot.id(),
+                        snapshot.vehicleType(), snapshot.fullName(), snapshot.phoneE164(), snapshot.plateDisplay(),
+                        snapshot.plateNormalized(), snapshot.brand(), snapshot.model(), request.note());
+            } catch (org.springframework.dao.DuplicateKeyException duplicate) {
+                String details = duplicate.getMessage() == null ? "" : duplicate.getMessage();
+                if (details.contains("UX_bookings_code")) throw new BookingCodeCollisionException(duplicate);
+                if (details.contains("UX_bookings_slot_plate_occupied")) throw new BookingConflictException();
+                throw duplicate;
+            }
             for (var service : selected) {
                 db.update("""
                         INSERT dbo.booking_services(booking_id,service_id,service_name_snapshot,reference_price_snapshot)
@@ -149,5 +163,8 @@ public class GuestBookingService {
     }
     public static class RequestInProgressException extends RuntimeException {
         public RequestInProgressException(Throwable cause) { super(cause); }
+    }
+    public static class BookingCodeCollisionException extends RuntimeException {
+        public BookingCodeCollisionException(Throwable cause) { super(cause); }
     }
 }

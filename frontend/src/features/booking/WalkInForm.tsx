@@ -98,8 +98,10 @@ export function WalkInForm({ userId, onNavigate }: Props) {
       }
     } catch (cause) {
       if (controller.signal.aborted) return;
-      if (cause instanceof ApiError && (cause.status === 400 || cause.status === 422)
-          && cause.code !== 'CSRF_UNAVAILABLE') {
+      const deterministicFailure = cause instanceof ApiError
+        && (([400, 404, 409, 422].includes(cause.status) && cause.code !== 'CSRF_UNAVAILABLE')
+          || (cause.status === 403 && cause.code !== 'CSRF_INVALID' && cause.code !== 'CSRF_UNAVAILABLE'));
+      if (deterministicFailure) {
         clearAttempt();
         setError(cause.message);
         setFields(intakeFieldMessages(cause));

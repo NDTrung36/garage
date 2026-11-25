@@ -12,10 +12,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import vn.garage.billing.application.InvoiceLineReader;
 import vn.garage.billing.application.InvoicePaymentCommands;
 import vn.garage.billing.application.InvoiceQuery;
 import vn.garage.billing.domain.InvoicePayment;
-import vn.garage.repair.application.RepairCompletionService;
 import vn.garage.support.idempotency.IdempotencyExecutor;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -67,8 +67,8 @@ public class BillingErrors {
         return error(409, "INVOICE_NOT_PAID", "Hóa đơn chưa được ghi nhận thu đủ.");
     }
 
-    @ExceptionHandler(RepairCompletionService.InconsistentRepair.class)
-    ResponseEntity<ErrorBody> inconsistentInvoice(RepairCompletionService.InconsistentRepair failure) {
+    @ExceptionHandler(InvoiceLineReader.InconsistentInvoiceData.class)
+    ResponseEntity<ErrorBody> inconsistentInvoice(InvoiceLineReader.InconsistentInvoiceData failure) {
         ErrorBody response = body("INVOICE_DATA_INCONSISTENT", "Dữ liệu hóa đơn không nhất quán.");
         LoggerFactory.getLogger(BillingErrors.class)
                 .error("Invoice invariant failed, traceId={}", response.traceId(), failure);

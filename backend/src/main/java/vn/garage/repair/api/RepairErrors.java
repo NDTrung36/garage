@@ -23,7 +23,7 @@ import vn.garage.support.idempotency.IdempotencyExecutor;
 import vn.garage.support.transaction.SqlServerWriteTransactions;
 
 @RestControllerAdvice(basePackages = "vn.garage.repair.api")
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class RepairErrors {
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<ErrorBody> invalidRepairInput(IllegalArgumentException error) {

@@ -86,6 +86,27 @@ class RepairOrdersApiTest {
         verify(commands).addLabor(7, 8L, "Thay dầu", "0.500", 101L, 2, 41, "STAFF");
     }
 
+    @Test void patchLaborAllowsOmittingUnitPriceAndRejectsExplicitNullUnitPrice() throws Exception {
+        when(commands.updateLabor(eq(7L), eq(9L), any(), eq(41L), eq("STAFF")))
+                .thenReturn(new RepairOrderService.LaborResult("9", "7", 3,
+                        new RepairTotals.Totals(new BigDecimal("100000"), BigDecimal.ZERO, new BigDecimal("100000"))));
+        mvc.perform(patch("/api/staff/repair-orders/7/labor-items/9").with(user(staff())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":2,\"description\":\"Thay bugi mới\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemId").value("9"));
+        var captor = org.mockito.ArgumentCaptor.forClass(RepairOrderService.LaborPatch.class);
+        verify(commands).updateLabor(eq(7L), eq(9L), captor.capture(), eq(41L), eq("STAFF"));
+        org.junit.jupiter.api.Assertions.assertTrue(captor.getValue().descriptionPresent());
+        org.junit.jupiter.api.Assertions.assertFalse(captor.getValue().unitPricePresent());
+        org.junit.jupiter.api.Assertions.assertNull(captor.getValue().unitPrice());
+
+        mvc.perform(patch("/api/staff/repair-orders/7/labor-items/9").with(user(staff())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":2,\"unitPrice\":null}"))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test void validationAndStaleVersionMapToFeatureErrors() throws Exception {
         mvc.perform(post("/api/staff/repair-orders/7/labor-items").with(user(staff())).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

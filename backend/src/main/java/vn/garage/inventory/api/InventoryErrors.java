@@ -10,11 +10,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import vn.garage.inventory.application.StockCommands;
 import vn.garage.inventory.application.PartCatalog;
 import vn.garage.inventory.domain.StockQuantity;
-import vn.garage.repair.api.StaffStockMovementsController;
 import vn.garage.support.idempotency.IdempotencyExecutor;
 
-@RestControllerAdvice(assignableTypes = {PartController.class, AdminStockController.class,
-        StaffStockMovementsController.class})
+@RestControllerAdvice(assignableTypes = {PartController.class, AdminStockController.class})
 public class InventoryErrors {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<?> inventoryConstraintConflict() {

@@ -2,9 +2,9 @@ spring:
   application:
     name: garage-backend
   datasource:
-    url: jdbc:sqlserver://localhost:51433;databaseName=garage_ui_demo;encrypt=true;trustServerCertificate=true
-    username: sa
-    password: 123456
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
     hikari:
       connection-init-sql: "SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF; SET XACT_ABORT OFF; SET LOCK_TIMEOUT 5000"
@@ -57,6 +57,10 @@ garage:
       oaid: ${BOOKING_NOTIFICATIONS_ZALO_OAID:}
       template-id: ${BOOKING_NOTIFICATIONS_ZALO_TEMPLATE_ID:}
   identity:
+    trusted-proxies: ${IDENTITY_TRUSTED_PROXIES:${PUBLIC_TRUSTED_PROXIES:}}
+    login-rate-limit:
+      max-failures: ${LOGIN_RATE_LIMIT_MAX_FAILURES:5}
+      window-seconds: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:300}
     bootstrap:
       enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
       username: ${BOOTSTRAP_ADMIN_USERNAME:}

@@ -7,15 +7,14 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.garage.billing.domain.InvoiceStore;
 import vn.garage.billing.domain.InvoiceStore.PaymentStatus;
 import vn.garage.identity.application.StaffDirectory;
-import vn.garage.repair.application.RepairInvoiceLines;
 
 @Service
 public class InvoiceQuery {
     private final InvoiceStore invoices;
-    private final RepairInvoiceLines repairLines;
+    private final InvoiceLineReader repairLines;
     private final StaffDirectory staff;
 
-    public InvoiceQuery(InvoiceStore invoices, RepairInvoiceLines repairLines, StaffDirectory staff) {
+    public InvoiceQuery(InvoiceStore invoices, InvoiceLineReader repairLines, StaffDirectory staff) {
         this.invoices = invoices;
         this.repairLines = repairLines;
         this.staff = staff;
@@ -67,7 +66,7 @@ public class InvoiceQuery {
     public record Detail(String id, String code, String repairOrderId, OffsetDateTime issuedAt,
                          long totalAmount, String paymentStatus, long version, Long paidAmount,
                          String paymentMethod, String paidBy, String paidByDisplayName, OffsetDateTime paidAt,
-                         List<RepairInvoiceLines.Line> items) { }
+                         List<InvoiceLineReader.Line> items) { }
 
     public static final class InvoiceNotFound extends RuntimeException { }
 }

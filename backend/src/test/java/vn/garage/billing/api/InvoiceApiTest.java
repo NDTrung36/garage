@@ -11,11 +11,11 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.garage.billing.application.InvoiceLineReader;
 import vn.garage.billing.application.InvoicePaymentCommands;
 import vn.garage.billing.application.InvoiceQuery;
 import vn.garage.billing.domain.InvoicePayment;
 import vn.garage.identity.infrastructure.GaragePrincipal;
-import vn.garage.repair.application.RepairCompletionService;
 import vn.garage.support.idempotency.IdempotencyExecutor;
 
 import static org.mockito.Mockito.*;
@@ -116,7 +116,7 @@ class InvoiceApiTest {
     }
 
     @Test void mapsUseCaseErrorsToBillingContract() throws Exception {
-        when(query.detail(7)).thenThrow(new InvoiceQuery.InvoiceNotFound(), new RepairCompletionService.InconsistentRepair());
+        when(query.detail(7)).thenThrow(new InvoiceQuery.InvoiceNotFound(), new InvoiceLineReader.InconsistentInvoiceData());
         mvc.perform(get(STAFF + "/7")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("INVOICE_NOT_FOUND")).andExpect(jsonPath("$.fieldErrors").isArray())
                 .andExpect(jsonPath("$.traceId").isString());
