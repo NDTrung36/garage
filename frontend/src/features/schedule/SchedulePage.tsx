@@ -45,6 +45,7 @@ export function SchedulePage() {
   const notifyFailure = async (cause: unknown) => {
     if (cause instanceof ApiError && cause.status === 409) {
       setError('Dữ liệu lịch vừa được thay đổi ở phiên khác. Đang tải lại dữ liệu mới.');
+      setCapacityDrafts({});
       await Promise.all([loadSettings(), loadSlots()]).catch(() => undefined);
     } else setError(errorText(cause));
   };
@@ -83,6 +84,7 @@ export function SchedulePage() {
     try {
       const result = await api<Slot>(`/admin/slots/${slot.id}`, { method: 'PATCH', body: JSON.stringify({ expectedVersion: slot.version, manualClosed: changes.manualClosed ?? slot.manualClosed, capacityOverride: changes.capacityOverride === undefined ? slot.capacityOverride : changes.capacityOverride }) });
       if (result) setSlots(current => current.map(item => item.id === slot.id ? result : item)); else await loadSlots();
+      setCapacityDrafts(current => { const next = { ...current }; delete next[slot.id]; return next; });
       setMessage('Đã cập nhật khung giờ.');
     } catch (cause) { await notifyFailure(cause); } finally { setBusy(false); }
   }

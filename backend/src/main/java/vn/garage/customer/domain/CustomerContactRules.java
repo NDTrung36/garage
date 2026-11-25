@@ -51,9 +51,11 @@ public final class CustomerContactRules {
         if (input == null) throw new IllegalArgumentException("INVALID_PLATE");
         String value = input.strip().toUpperCase(Locale.ROOT);
         if (value.isEmpty() || value.codePointCount(0, value.length()) > 20
-                || !value.matches("(?U)[A-Z0-9\\s.\\-]+")) {
+                || !value.matches("[A-Z0-9 .\\-]+")) {
             throw new IllegalArgumentException("INVALID_PLATE");
         }
+        value = value.replaceAll(" +", " ");
+        normalizePlate(value);
         return value;
     }
 

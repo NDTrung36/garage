@@ -35,11 +35,11 @@ export function useStockCommand(userId: string, onSuccess: () => Promise<void>, 
     return () => window.clearInterval(timer);
   }, [attempt]);
 
-  const send = useCallback(async (current: Attempt) => {
+  const send = useCallback(async (current: Attempt): Promise<boolean> => {
     if (request.current || Date.now() < (current.retryAt ?? 0) ||
-        (current.startedAt !== undefined && Date.now() >= current.startedAt + RETRY_WINDOW_MS)) return;
+        (current.startedAt !== undefined && Date.now() >= current.startedAt + RETRY_WINDOW_MS)) return false;
     try { sessionStorage.setItem(storageKey, JSON.stringify(current)); }
-    catch { setMessage('Không lưu được mã yêu cầu trong tab này. Kiểm tra bộ nhớ trình duyệt rồi thử lại.'); return; }
+    catch { setMessage('Không lưu được mã yêu cầu trong tab này. Kiểm tra bộ nhớ trình duyệt rồi thử lại.'); return false; }
     const controller = new AbortController();
     request.current = controller;
     setAttempt(current);
@@ -47,15 +47,16 @@ export function useStockCommand(userId: string, onSuccess: () => Promise<void>, 
     try {
       const result = await sendStockCommand(current.path, current.payload, current.key,
         AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]));
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       if (typeof result?.stockQuantity !== 'string') throw new Error('Chưa có kết quả lệnh kho.');
       sessionStorage.removeItem(storageKey);
       setAttempt(null);
       setMessage('Lệnh đã được ghi. Đang tải tồn và dữ liệu hiện tại…');
       try { await onSuccess(); if (!controller.signal.aborted) setMessage('Lệnh đã được ghi.'); }
       catch { if (!controller.signal.aborted) setMessage('Lệnh đã được ghi. Hãy làm mới để kiểm tra số dư và dữ liệu hiện tại.'); }
+      return true;
     } catch (cause) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       if (cause instanceof ApiError && cause.status === 409) onConflict?.(cause);
       const deterministicFailure = cause instanceof ApiError
         && (([400, 404, 409, 422].includes(cause.status) && cause.code !== 'CSRF_UNAVAILABLE')
@@ -75,20 +76,20 @@ export function useStockCommand(userId: string, onSuccess: () => Promise<void>, 
           ? 'Mã bảo mật đã hết hạn. Thử lại cùng yêu cầu sau khi kiểm tra dữ liệu.'
           : 'Chưa xác nhận kết quả lệnh kho. Gửi lại yêu cầu đã lưu để đối soát.');
       }
+      return false;
     } finally { request.current = null; if (!controller.signal.aborted) setBusy(false); }
   }, [onConflict, onSuccess, storageKey]);
 
-  const execute = useCallback(async (path: Attempt['path'], payload: object) => {
+  const execute = useCallback(async (path: Attempt['path'], payload: object): Promise<boolean> => {
     if (attempt) {
       if (attempt.path !== path || JSON.stringify(attempt.payload) !== JSON.stringify(payload)) {
         setMessage('Còn một lệnh chưa xác định kết quả. Hãy làm mới lịch sử và gửi lại lệnh cũ bằng cùng mã yêu cầu trước khi tạo lệnh mới.');
-        return;
+        return false;
       }
-      await send(attempt);
-      return;
+      return send(attempt);
     }
     const next = { path, payload, key: crypto.randomUUID(), startedAt: Date.now() };
-    await send(next);
+    return send(next);
   }, [attempt, send]);
 
   const retry = useCallback(() => { if (attempt && now >= retryAt) void send(attempt); }, [attempt, now, retryAt, send]);

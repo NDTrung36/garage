@@ -41,7 +41,7 @@ public class RepairOrderService {
         validateHeader(patch);
         return writes.execute(() -> {
             RepairOrderStore.RepairOrderContext order = lockInProgress(orderId, expectedVersion);
-            RepairOrderStore.RepairOrderData current = orders.findDetails(orderId).orElseThrow(RepairOrderNotFound::new);
+            RepairOrderStore.OrderHeader current = orders.findHeader(orderId).orElseThrow(RepairOrderNotFound::new);
             boolean changed = patch.odometerPresent() && !java.util.Objects.equals(current.odometerKm(), patch.odometerKm())
                     || patch.conditionNotesPresent() && !java.util.Objects.equals(current.conditionNotes(), clean(patch.conditionNotes()))
                     || patch.internalNotesPresent() && !java.util.Objects.equals(current.internalNotes(), clean(patch.internalNotes()));

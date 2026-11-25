@@ -15,5 +15,8 @@ public record GaragePrincipal(long id, String username, String displayName, Stri
     @Override public boolean isAccountNonExpired() { return true; }
     @Override public boolean isAccountNonLocked() { return true; }
     @Override public boolean isCredentialsNonExpired() { return true; }
+    public GaragePrincipal withoutPassword() {
+        return new GaragePrincipal(id, username, displayName, role, authVersion, null);
+    }
     @Override public boolean isEnabled() { return true; }
 }

@@ -91,7 +91,7 @@ public class PublicBookingController {
                                     @NotBlank String slotId, @Size(max = 1000) String note,
                                     String notificationChannel) { }
     public record BookingNotificationChannels(List<BookingNotificationChannel> channels) { }
-    public record LookupBody(String phone, String bookingCode,
+    public record LookupBody(String phone, @Size(max = 64) String bookingCode,
                              @jakarta.validation.constraints.Min(0) Integer page,
                              @jakarta.validation.constraints.Min(1) Integer size) { }
 }

@@ -31,7 +31,6 @@ export function PartForm({ part, busy, onSave, onCancel }: Props) {
       } else if (cause instanceof ApiError && cause.status === 409 && (cause.code === 'STALE_VERSION' || cause.code === 'STALE_PART_VERSION')) {
         setError('Phụ tùng đã thay đổi ở nơi khác. Danh mục đang được tải lại.');
       } else setError(cause instanceof Error ? cause.message : 'Không lưu được phụ tùng.');
-      throw cause;
     }
   }
 

@@ -43,11 +43,11 @@ export function StockMovementsPage({ user }: Props) {
     setFilters(current);
     await Promise.all([fetchParts(), fetchMovements(current)]);
   }, [fetchMovements, fetchParts, filters]);
-  const command = useStockCommand(user.id, refreshCurrent);
+  const command = useStockCommand(user.id, refreshCurrent, 'inventory', () => { void refreshCurrent(); });
 
   const submitCommand = (payload: StockCommand) => {
     const route = payload.quantity ? '/admin/stock-receipts' : '/admin/stock-adjustments';
-    void command.execute(route, payload);
+    return command.execute(route, payload);
   };
 
   const currentPage = page ?? emptyPage;
