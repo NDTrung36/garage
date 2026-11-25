@@ -6,6 +6,11 @@ test.describe('Client Pages E2E Test Suite', () => {
   const testPhone = `098${Math.floor(1000000 + Math.random() * 9000000)}`;
   const testPlate = `29A1-${Math.floor(100 + Math.random() * 900)}.${Math.floor(10 + Math.random() * 90)}`;
 
+  function getBookingDate(daysAhead = 1) {
+    const d = new Date(Date.now() + daysAhead * 86_400_000);
+    return d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+  }
+
   test('1. Homepage (/) - Layout, Navigation, Floating Contacts, and No Footer', async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on('response', (res) => {
@@ -99,8 +104,9 @@ test.describe('Client Pages E2E Test Suite', () => {
     await expect(page.locator('.public-footer')).toHaveCount(0);
     await expect(page.locator('footer')).toHaveCount(0);
 
-    // Select a date with guaranteed available slots (2026-11-23)
-    await page.locator('input[type="date"]').fill('2026-11-23');
+    // Select a date within booking window (tomorrow)
+    const bookingDate = getBookingDate(1);
+    await page.locator('input[type="date"]').fill(bookingDate);
 
     // Verify Services Loaded
     const serviceCheckbox = page.locator('.choice-card input[type="checkbox"]').first();
