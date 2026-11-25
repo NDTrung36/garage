@@ -24,7 +24,13 @@ export function RepairPartPriceForm({ item, orderVersion, disabled, initialPrice
   }
 
   return <div className="inventory-modal-backdrop" role="presentation">
-    <form className="inventory-modal card repair-price-modal" onSubmit={(event) => void submit(event)} aria-label="Sửa giá phụ tùng trên phiếu">
+    <form
+      className="inventory-modal card repair-price-modal"
+      role="dialog"
+      aria-modal="true"
+      onSubmit={(event) => void submit(event)}
+      aria-label="Sửa giá phụ tùng trên phiếu"
+    >
       <div className="inventory-modal-heading"><div><span className="eyebrow">GIÁ SNAPSHOT TRÊN PHIẾU</span><h2>Sửa giá phụ tùng</h2></div><button type="button" className="icon-button" aria-label="Đóng" onClick={onCancel} disabled={saving}>×</button></div>
       <p className="repair-price-item">{item.description} · số lượng ròng {formatQuantity(item.quantity)} {item.unit}</p>
       {confirmRetry && <p className="inventory-retry-panel repair-price-retry" role="status">Đã đối soát và tải chi tiết mới nhất. Giá chưa đổi; xác nhận lại để gửi với phiên bản {orderVersion}.</p>}

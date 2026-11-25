@@ -173,8 +173,15 @@
   cursor: pointer;
 }
 
-.ro-btn-ghost:hover:not(:disabled) {
-  background: var(--ro-surface-tint);
+.ro-btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ro-btn-ghost:focus-visible,
+.ro-btn-ghost:active {
+  outline: 2px solid var(--ro-primary);
+  outline-offset: 1px;
 }
 
 .ro-btn-danger-ghost {
@@ -1245,6 +1252,27 @@
 }
 
 @media (max-width: 720px) {
+  .repair-orders-page .repair-order-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .repair-orders-page .repair-order-toolbar > .ro-segmented {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+
+  .repair-orders-page .repair-order-toolbar > .ro-toolbar-right {
+    inline-size: 100%;
+    justify-content: stretch;
+    flex: 1 1 auto;
+  }
+
+  .ro-search-input {
+    inline-size: 100%;
+  }
+
   .ro-command-top,
   .ro-command-bottom {
     align-items: flex-start;
