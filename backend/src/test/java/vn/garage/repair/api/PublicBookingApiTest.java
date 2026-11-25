@@ -117,6 +117,22 @@ class PublicBookingApiTest {
                 .andExpect(jsonPath("$.items").isEmpty());
     }
 
+    @Test @WithAnonymousUser void lookupReturnsProjectedInvoiceFields() throws Exception {
+        when(lookups.lookup(null, "BK-23456789ABCD", 0, 20)).thenReturn(
+                new PublicBookingLookup.LookupPage(List.of(
+                        new PublicBookingLookup.LookupItem("BK-23456789ABCD", "2031-01-01T08:00:00Z",
+                                null, null, "CAR", "***-**3.45", "COMPLETED",
+                                List.of(new PublicBookingLookup.LookupService("Thay nhớt", 150_000)),
+                                150_000, 180_000L, "PAID")), 0, 1, 1, 1));
+
+        mvc.perform(post("/api/public/lookups").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookingCode\":\"BK-23456789ABCD\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].bookingCode").value("BK-23456789ABCD"))
+                .andExpect(jsonPath("$.items[0].totalAmount").value(180000))
+                .andExpect(jsonPath("$.items[0].paymentStatus").value("PAID"));
+    }
+
     @Test @WithAnonymousUser void staffRouteStillRequiresAuthentication() throws Exception {
         mvc.perform(get("/api/staff/bookings")).andExpect(status().isUnauthorized());
     }

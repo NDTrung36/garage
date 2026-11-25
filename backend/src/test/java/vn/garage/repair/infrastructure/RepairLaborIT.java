@@ -119,7 +119,7 @@ class RepairLaborIT {
                     () -> service.updateLabor(fixture.orderId(), partItemId, patch, fixture.userId(), "STAFF"));
             long otherOrderLabor = db.queryForObject("""
                     INSERT dbo.repair_items(repair_order_id,item_type,description,unit_snapshot,quantity,unit_price)
-                    OUTPUT INSERTED.id VALUES(?,'LABOR',N'Công việc phiếu khác',N'Lần',1,100)
+                    OUTPUT INSERTED.id VALUES(?,'LABOR',N'Công việc phiếu khác',N'Công',1,100)
                     """, Long.class, fixture.otherOrderId());
             assertThrows(RepairOrderService.LaborRepositoryNotFound.class,
                     () -> service.updateLabor(fixture.orderId(), otherOrderLabor, patch, fixture.userId(), "STAFF"));
@@ -131,6 +131,7 @@ class RepairLaborIT {
             assertEquals(3, beforeVoid.laborItems().size());
             assertEquals(0, beforeVoid.partItems().getFirst().lineTotal());
             assertEquals("Công thay dầu", beforeVoid.laborItems().getFirst().description());
+            assertEquals("Công", beforeVoid.laborItems().getFirst().unit());
 
             long version = beforeVoid.orderVersion();
             service.patchHeader(fixture.orderId(), version, new RepairOrderService.HeaderPatch(

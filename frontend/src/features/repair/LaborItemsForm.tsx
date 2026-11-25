@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { formatQuantity } from '../inventory/types';
 import { positiveQuantity, removeLabor, saveLabor, vnd, type LaborItem, type RepairOrderDetail } from './repairApi';
 
 export type RunRepairCommand = (command: () => Promise<unknown>) => Promise<boolean>;
@@ -16,7 +17,7 @@ export function LaborItemsForm({ detail, disabled, run }: {
   const stale = editing !== null && editing.version !== detail.orderVersion;
   function edit(item: LaborItem) {
     setEditing({ id: item.id, version: detail.orderVersion });
-    setDraft({ description: item.description, quantity: item.quantity, price: String(item.unitPrice), serviceId: '' });
+    setDraft({ description: item.description, quantity: formatQuantity(item.quantity), price: String(item.unitPrice), serviceId: '' });
     setErrors({});
   }
   function reset() { setEditing(null); setDraft(emptyDraft); setErrors({}); }
@@ -30,7 +31,7 @@ export function LaborItemsForm({ detail, disabled, run }: {
     const unitPrice = Number(price);
     const next: typeof errors = {};
     if (!description || description.length > 200) next.description = 'Nhập mô tả từ 1 đến 200 ký tự.';
-    if (!positiveQuantity(quantity)) next.quantity = 'Nhập số dương, tối đa 15 chữ số nguyên và 3 chữ số thập phân.';
+    if (!positiveQuantity(quantity)) next.quantity = 'Nhập số công dương, tối đa 15 chữ số nguyên và 3 chữ số thập phân.';
     if (!/^\d+$/.test(price) || !Number.isSafeInteger(unitPrice) || unitPrice < 0) {
       next.price = 'Nhập số nguyên từ 0 đến 9.007.199.254.740.991 đồng.';
     }
@@ -43,9 +44,9 @@ export function LaborItemsForm({ detail, disabled, run }: {
   return <section className="card repair-info">
     <h2>Công việc thực tế</h2>
     {detail.laborItems.length === 0 ? <p className="muted">Chưa ghi công việc.</p> : <div className="inventory-overflow"><table>
-      <thead><tr><th>Công việc</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th>{!readOnly && <th>Thao tác</th>}</tr></thead>
+      <thead><tr><th>Công việc</th><th>Số công</th><th>Đơn giá</th><th>Thành tiền</th>{!readOnly && <th>Thao tác</th>}</tr></thead>
       <tbody>{detail.laborItems.map((item) => <tr key={item.id}>
-        <td>{item.description}</td><td>{item.quantity} {item.unit}</td><td>{vnd(item.unitPrice)}</td><td>{vnd(item.lineTotal)}</td>
+        <td>{item.description}</td><td>{formatQuantity(item.quantity)} {item.unit}</td><td>{vnd(item.unitPrice)}</td><td>{vnd(item.lineTotal)}</td>
         {!readOnly && <td><div className="repair-inline-actions">
           <button className="outline" disabled={disabled || !!editing} onClick={() => edit(item)}>Sửa</button>
           <button className="outline" disabled={disabled || !!editing} onClick={() => {
@@ -61,7 +62,7 @@ export function LaborItemsForm({ detail, disabled, run }: {
         <legend>{editing ? 'Sửa công việc' : 'Thêm công việc'}</legend>
         {editing && !current ? <p role="alert">Công việc này không còn trên phiếu.</p> : stale && current &&
           <div className="intake-feedback" role="status">
-            <p>Phiếu đã thay đổi. Công việc hiện tại là “{current.description}”, {current.quantity} {current.unit}, đơn giá {vnd(current.unitPrice)}.</p>
+            <p>Phiếu đã thay đổi. Công việc hiện tại là “{current.description}”, {formatQuantity(current.quantity)} {current.unit}, đơn giá {vnd(current.unitPrice)}.</p>
             <button type="button" className="outline" onClick={() => setEditing({ id: current.id, version: detail.orderVersion })}>Đã đối chiếu công việc</button>
           </div>}
         {!editing && detail.requestedServices.length > 0 && <label>Dịch vụ liên quan<select value={draft.serviceId} onChange={(event) => {
@@ -76,10 +77,10 @@ export function LaborItemsForm({ detail, disabled, run }: {
           onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
           {errors.description && <small className="error" role="alert">{errors.description}</small>}</label>
         <div className="form-grid">
-          <label>Số lượng công<input inputMode="decimal" value={draft.quantity} maxLength={19} required aria-invalid={!!errors.quantity}
+          <label>Số công<input inputMode="decimal" value={draft.quantity} maxLength={19} required aria-invalid={!!errors.quantity}
             onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
             {errors.quantity && <small className="error" role="alert">{errors.quantity}</small>}</label>
-          <label>Đơn giá công (đồng)<input inputMode="decimal" value={draft.price} maxLength={16} required aria-invalid={!!errors.price}
+          <label>Đơn giá / công (đồng)<input inputMode="decimal" value={draft.price} maxLength={16} required aria-invalid={!!errors.price}
             onChange={(event) => setDraft({ ...draft, price: event.target.value })} />
             {errors.price && <small className="error" role="alert">{errors.price}</small>}</label>
         </div>

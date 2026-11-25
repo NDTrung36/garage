@@ -119,7 +119,7 @@ Sau tiếp nhận không dùng thao tác hủy booking. Nếu khách dừng sử
 ### 4.2 Nội dung phiếu sửa
 
 - Ghi nhận tình trạng xe, số km nếu có, công việc thực hiện và ghi chú nội bộ riêng.
-- Dòng `LABOR`: tên công việc, số lượng và đơn giá; có thể liên kết dịch vụ danh mục hoặc là công việc phát sinh.
+- Dòng `LABOR`: tên công việc, số công (đơn vị mặc định `Công`, hỗ trợ tối đa 3 chữ số thập phân) và đơn giá; có thể liên kết dịch vụ danh mục hoặc là công việc phát sinh.
 - Dòng `LABOR` bị loại khỏi phiếu đang sửa được đánh dấu `voided_at` và `voided_by`, không hard-delete. Chỉ dòng LABOR chưa void mới được hiển thị/tính phí. Không void dòng PART hoặc dòng đã có biến động kho.
 - Dòng `PART`: mỗi phiếu có tối đa một dòng cho mỗi `part_id`; mọi lần xuất/hoàn cùng phụ tùng trên phiếu trỏ vào dòng này. Số lượng bằng tổng xuất trừ tổng hoàn.
 - Lần xuất đầu tạo dòng PART và chụp đơn giá bán; xuất thêm giữ nguyên đơn giá của dòng, kể cả danh mục đã đổi giá. Nếu Staff đổi giá qua thao tác riêng trước hoàn tất, giá mới áp dụng cho toàn bộ số lượng ròng trên dòng, bắt buộc lý do và audit. MVP không tách nhiều giá theo từng lần xuất.

@@ -52,7 +52,7 @@ Kịch bản SQL Server của booking nằm trong `FoundationMigrationIT`.
 
 ## Projection thanh toán · AC-14
 
-Hợp đồng bàn giao ngày 19/11/2026. Chưa tích hợp vào `POST /api/public/lookups`.
+Hợp đồng hoàn thành tích hợp ngày 21/11/2026 vào `POST /api/public/lookups` và giao diện `/lookup`.
 
 - Giữ tra theo số điện thoại đã chuẩn hóa và phân trang theo booking. Tra mã chính xác chỉ trả tối đa một booking. Giữ che biển số và allowlist public hiện có.
 - Sau khi xác định booking trong trang trả về, đọc theo quan hệ booking → repair order → invoice. Chỉ khi có hóa đơn mới bổ sung `totalAmount` (số nguyên VND, gồm tổng 0) và `paymentStatus` (`UNPAID` hoặc `PAID`). Booking chưa có hóa đơn giữ response hiện tại và không suy diễn là chưa thanh toán.

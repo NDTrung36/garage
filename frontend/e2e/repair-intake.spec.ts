@@ -27,8 +27,8 @@ async function loginUi(page: Page) {
 
 async function addLabor(page: Page, description: string) {
   await page.getByLabel('Mô tả công việc').fill(description);
-  await page.getByLabel('Số lượng công').fill('0.500');
-  await page.getByLabel('Đơn giá công (đồng)').fill('101');
+  await page.getByLabel('Số công').fill('0.500');
+  await page.getByLabel('Đơn giá / công (đồng)').fill('101');
   await page.getByRole('button', { name: 'Ghi công việc' }).click();
 }
 
@@ -135,9 +135,9 @@ test('tiếp nhận online và tại gara, ghi công/vật tư, chốt phiếu v
       await addLabor(page, 'Công tiếp nhận online');
       const labor = page.getByRole('row').filter({ hasText: 'Công tiếp nhận online' });
       await labor.getByRole('button', { name: 'Sửa', exact: true }).click();
-      await page.getByLabel('Số lượng công').fill('1.000');
+      await page.getByLabel('Số công').fill('1.000');
       await page.getByRole('button', { name: 'Lưu công việc' }).click();
-      await expect(labor).toContainText('1.000');
+      await expect(labor).toContainText('1 Công');
       await addLabor(page, 'Công cần bỏ');
       const removed = page.getByRole('row').filter({ hasText: 'Công cần bỏ' });
       await removed.getByRole('button', { name: 'Bỏ' }).click();

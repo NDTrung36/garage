@@ -1,8 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-test.describe.configure({ mode: 'serial' });
-
 test.describe('Client Pages E2E Test Suite', () => {
+  test.describe.configure({ mode: 'serial' });
   let createdBookingCode = '';
   const testPhone = `098${Math.floor(1000000 + Math.random() * 9000000)}`;
   const testPlate = `29A1-${Math.floor(100 + Math.random() * 900)}.${Math.floor(10 + Math.random() * 90)}`;
@@ -207,6 +206,21 @@ test.describe('Client Pages E2E Test Suite', () => {
     const phoneResults = page.locator('.booking-result');
     await expect(phoneResults.first()).toBeVisible({ timeout: 5000 });
     await expect(phoneResults.first().locator('h3')).toContainText(createdBookingCode);
+    await expect(phoneResults.first().locator('.lookup-invoice-item')).toHaveCount(0);
+
+    // 3D. Lookup customer with completed booking and invoice (AC-14)
+    await phoneInput.fill('0900000001');
+    await page.locator('.lookup-form button:not([type="button"])').click();
+
+    const invoiceResult = page.locator('.booking-result').first();
+    await expect(invoiceResult).toBeVisible({ timeout: 5000 });
+    const invoiceItem = invoiceResult.locator('.lookup-invoice-item');
+    await expect(invoiceItem).toBeVisible();
+    await expect(invoiceItem.locator('dt')).toContainText('Hóa đơn thực tế');
+    await expect(invoiceItem.locator('dd')).toContainText('₫');
+    const invoiceBadge = invoiceItem.locator('.lookup-invoice-badge');
+    await expect(invoiceBadge).toBeVisible();
+    await expect(invoiceBadge).toHaveText(/Đã thanh toán|Chưa thanh toán/);
 
     expect(consoleErrors).toEqual([]);
   });

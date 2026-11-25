@@ -267,7 +267,7 @@ Hóa đơn nội bộ đã triển khai với hợp đồng sau. Hai GET và hai
 
 Hai POST yêu cầu session, CSRF và `Idempotency-Key`. Actor lấy từ phiên. Chỉ nhận các field được liệt kê. Trả `200` với `id,paymentStatus,paidAmount,paymentMethod,paidBy,paidAt,version`. Hóa đơn không tồn tại trả `404 INVOICE_NOT_FOUND`. Xung đột version, trạng thái hoặc nội dung cùng key trả `409`. Chờ khóa quá hạn trả `503 REQUEST_IN_PROGRESS` với `Retry-After: 1`. Lỗi bất nhất trả `500 INVOICE_DATA_INCONSISTENT`.
 
-Hợp đồng AC-14 dành cho Guest Booking là projection chỉ đọc của booking đã khớp tra cứu, theo quan hệ booking → repair order → invoice. Chỉ bổ sung `totalAmount` và `paymentStatus` khi có hóa đơn, giữ tổng 0 hợp lệ. Giữ so khớp mã chính xác, phân trang SĐT, che biển số và allowlist hiện có. DTO public không mang ID/mã hóa đơn, phương thức, người thu, thời điểm thu, lý do, audit hoặc ledger. Projection này chưa được nối vào API public.
+Hợp đồng AC-14 dành cho Guest Booking là projection chỉ đọc của booking đã khớp tra cứu, theo quan hệ booking → repair order → invoice. Chỉ bổ sung `totalAmount` và `paymentStatus` khi có hóa đơn, giữ tổng 0 hợp lệ. Giữ so khớp mã chính xác, phân trang SĐT, che biển số và allowlist hiện có. DTO public không mang ID/mã hóa đơn, phương thức, người thu, thời điểm thu, lý do, audit hoặc ledger. Projection này đã được nối vào `POST /api/public/lookups` và giao diện `/lookup`.
 
 ### 4.4 Lỗi và phân trang
 

@@ -11,6 +11,13 @@ public interface PublicBookingLookupRepository {
     record LookupData(List<BookingData> bookings, long total) { }
     record BookingData(String bookingCode, OffsetDateTime createdAt, OffsetDateTime startsAt,
                        OffsetDateTime endsAt, String vehicleType, String plate,
-                       String status, List<ServiceData> services) { }
+                       String status, List<ServiceData> services,
+                       Long totalAmount, String paymentStatus) {
+        public BookingData(String bookingCode, OffsetDateTime createdAt, OffsetDateTime startsAt,
+                           OffsetDateTime endsAt, String vehicleType, String plate,
+                           String status, List<ServiceData> services) {
+            this(bookingCode, createdAt, startsAt, endsAt, vehicleType, plate, status, services, null, null);
+        }
+    }
     record ServiceData(String name, long referencePrice) { }
 }

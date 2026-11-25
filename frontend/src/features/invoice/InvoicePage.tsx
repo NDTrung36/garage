@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GarageUser } from '../../api/client';
 import { formatGarageTime } from '../booking/bookingApi';
+import { formatQuantity } from '../inventory/types';
 import { getInvoice } from './api';
 import type { InvoiceDetail, InvoicePaymentMethod } from './types';
 import { useInvoicePayment } from './useInvoicePayment';
@@ -85,7 +86,7 @@ export function InvoicePage({ id, user, onNavigate }: { id: string; user: Garage
             <div className="invoice-card-heading"><div><h2>Chi tiết đã chốt</h2><p className="muted">Giá và số lượng được lưu tại thời điểm hoàn tất phiếu.</p></div><span>{invoice.items.length} dòng</span></div>
             {invoice.items.length === 0 ? <p className="invoice-state">Hóa đơn không phát sinh hạng mục.</p> : <div className="invoice-table-wrap invoice-lines-wrap">
               <table className="invoice-table invoice-lines-table"><thead><tr><th>Hạng mục</th><th>Đơn vị</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
-                <tbody>{invoice.items.map((line) => <tr key={`${line.type}-${line.id}`}><td><span className="invoice-line-type">{line.type === 'LABOR' ? 'Công việc' : 'Phụ tùng'}</span><b>{line.description}</b></td><td>{line.unit}</td><td>{line.quantity}</td><td>{money(line.unitPrice)}</td><td className="invoice-money">{money(line.lineTotal)}</td></tr>)}</tbody>
+                <tbody>{invoice.items.map((line) => <tr key={`${line.type}-${line.id}`}><td><span className="invoice-line-type">{line.type === 'LABOR' ? 'Công việc' : 'Phụ tùng'}</span><b>{line.description}</b></td><td>{line.unit}</td><td>{formatQuantity(line.quantity)}</td><td>{money(line.unitPrice)}</td><td className="invoice-money">{money(line.lineTotal)}</td></tr>)}</tbody>
               </table>
             </div>}
             <div className="invoice-total"><span>Tổng hóa đơn</span><strong>{money(invoice.totalAmount)}</strong></div>

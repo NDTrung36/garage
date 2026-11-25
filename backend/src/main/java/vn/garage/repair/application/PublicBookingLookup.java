@@ -39,7 +39,8 @@ public class PublicBookingLookup {
                     value.startsAt() == null ? null : DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(value.startsAt()),
                     value.endsAt() == null ? null : DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(value.endsAt()),
                     value.vehicleType(), maskPlate(value.plate()), value.status(),
-                    value.services().stream().map(item -> new LookupService(item.name(), item.referencePrice())).toList(), total);
+                    value.services().stream().map(item -> new LookupService(item.name(), item.referencePrice())).toList(), total,
+                    value.totalAmount(), value.paymentStatus());
         }).toList();
         return new LookupPage(items, page, size, data.total(), Math.ceilDiv(data.total(), size));
     }
@@ -60,6 +61,7 @@ public class PublicBookingLookup {
 
     public record LookupService(String name, long referencePrice) { }
     public record LookupItem(String bookingCode, String createdAt, String startsAt, String endsAt,
-            String vehicleType, String maskedPlate, String status, List<LookupService> services, long referenceTotal) { }
+            String vehicleType, String maskedPlate, String status, List<LookupService> services, long referenceTotal,
+            Long totalAmount, String paymentStatus) { }
     public record LookupPage(List<LookupItem> items, int page, int size, long totalElements, long totalPages) { }
 }

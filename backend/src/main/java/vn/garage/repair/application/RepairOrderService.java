@@ -19,7 +19,7 @@ import vn.garage.support.transaction.SqlServerWriteTransactions;
 public class RepairOrderService {
     private static final Pattern QUANTITY = Pattern.compile("(?:0|[1-9][0-9]{0,14})(?:\\.[0-9]{1,3})?");
     private static final BigDecimal MAX_SAFE = RepairTotals.MAX_SAFE_AMOUNT;
-    private static final String LABOR_UNIT = "Lần";
+    private static final String LABOR_UNIT = "Công";
 
     private final RepairOrderStore orders;
     private final RepairLaborRepository labor;

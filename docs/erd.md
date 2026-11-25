@@ -344,7 +344,7 @@ Loại xe khớp slot, ít nhất một dịch vụ và dịch vụ phù hợp x
 
 `repair_items`: `id`, `repair_order_id`, `item_type VARCHAR(10)`, `service_id BIGINT NULL`, `part_id BIGINT NULL`, `description NVARCHAR(200)`, `unit_snapshot NVARCHAR(30)`, `quantity DECIMAL(18,3)`, `unit_price DECIMAL(18,0)`, `voided_at DATETIMEOFFSET(3) NULL`, `voided_by BIGINT NULL`, timestamps.
 
-- `LABOR`: part null, service tùy chọn, quantity > 0.
+- `LABOR`: part null, service tùy chọn, `unit_snapshot` mặc định `Công`, quantity > 0.
 - `PART`: part bắt buộc, service null, quantity >= 0. Quantity 0 được giữ để truy vết dòng đã hoàn hết vật tư; không tính phí dòng đó.
 - `voided_at` và `voided_by` chỉ được đặt cùng nhau trên LABOR của repair order `IN_PROGRESS`; `voided_by` là FK tới users. DELETE LABOR đánh dấu void trong transaction, không xóa dòng. Danh sách/tổng bỏ qua dòng đã void. Không void hoặc chỉnh/xóa PART có movement.
 - Dòng phụ tùng chỉ được tạo/tăng/giảm qua use case xuất/hoàn. Quantity là net issued, không phải số lượng dự kiến.
