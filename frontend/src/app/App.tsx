@@ -66,6 +66,13 @@ export function App() {
   }, [path]);
 
   useEffect(() => {
+    if (!user || path !== '/staff') return;
+    const target = user.role === 'ADMIN' ? '/admin/reports' : '/staff/bookings';
+    history.replaceState({}, '', target);
+    setPath(target);
+  }, [user, path]);
+
+  useEffect(() => {
     const onPop = () => setPath(location.pathname);
     const onUnauthorized = () => setUser(null);
     addEventListener('popstate', onPop);
@@ -87,10 +94,12 @@ export function App() {
         body: JSON.stringify({ username: data.get('username'), password: data.get('password') }),
       });
       setUser(result);
-      if (isPublicPath(path) || (result.role !== 'ADMIN' && path.startsWith('/admin'))) {
-        navigate('/staff');
-      } else if (result.role === 'ADMIN' && path === '/staff') {
-        navigate('/admin/reports');
+      if (result.role === 'ADMIN') {
+        if (isPublicPath(path) || path === '/staff') {
+          navigate('/admin/reports');
+        }
+      } else if (isPublicPath(path) || path === '/staff' || path.startsWith('/admin')) {
+        navigate('/staff/bookings');
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
@@ -167,7 +176,7 @@ export function App() {
   const stockPath = path === '/staff/stock-movements';
   const usersPath = path.startsWith('/admin/users');
   const schedulePath = path === '/admin/schedule';
-  const reportsPath = path === '/admin/reports' || (path === '/staff' && isAdmin);
+  const reportsPath = path === '/admin/reports';
   const repairsPath = path === '/staff/repair-orders';
   const invoicesPath = path === '/staff/invoices';
   const bookingsPath = path === '/staff/bookings';
@@ -182,8 +191,8 @@ export function App() {
       ) : (
         <AccessDenied
           message="Bạn không có quyền xem báo cáo quản trị."
-          actionLabel="Về trang tổng quan"
-          onAction={() => navigate('/staff')}
+          actionLabel="Về lịch tiếp nhận xe"
+          onAction={() => navigate('/staff/bookings')}
         />
       );
     }
@@ -193,12 +202,22 @@ export function App() {
       ) : (
         <AccessDenied
           message="Bạn không có quyền thay đổi cấu hình lịch garage."
-          actionLabel="Về trang tổng quan"
-          onAction={() => navigate('/staff')}
+          actionLabel="Về lịch tiếp nhận xe"
+          onAction={() => navigate('/staff/bookings')}
         />
       );
     }
-    if (usersPath && isAdmin) return <UsersPage />;
+    if (usersPath) {
+      return isAdmin ? (
+        <UsersPage />
+      ) : (
+        <AccessDenied
+          message="Bạn không có quyền quản lý tài khoản nhân viên."
+          actionLabel="Về lịch tiếp nhận xe"
+          onAction={() => navigate('/staff/bookings')}
+        />
+      );
+    }
     if (adminPartsPath) {
       return isAdmin ? (
         <PartsPage admin />
@@ -222,13 +241,15 @@ export function App() {
     if (invoiceId) {
       return <InvoicePage key={`${user!.id}:${invoiceId}`} id={invoiceId} user={user!} onNavigate={navigate} />;
     }
+    if (path === '/staff') return null;
+    const fallbackPath = isAdmin ? '/admin/reports' : '/staff/bookings';
+    const fallbackLabel = isAdmin ? 'Về báo cáo vận hành' : 'Về lịch tiếp nhận xe';
     return (
-      <section>
-        <p className="eyebrow">KHÔNG GIAN LÀM VIỆC</p>
-        <h1>Xin chào, {user!.displayName}</h1>
-        <p className="muted">
-          Chọn Lịch tiếp nhận xe để xem lịch hẹn hoặc Tiếp nhận tại gara để tạo phiếu cho khách đến trực tiếp.
-        </p>
+      <section className="inventory-access-denied">
+        <p className="eyebrow">KHÔNG TÌM THẤY TRANG</p>
+        <h1>Đường dẫn không tồn tại</h1>
+        <p className="muted">Trang bạn truy cập không có trong hệ thống quản trị garage.</p>
+        <button onClick={() => navigate(fallbackPath)}>{fallbackLabel}</button>
       </section>
     );
   }
@@ -277,13 +298,15 @@ export function App() {
 
         <div id="staff-nav-panel" className="aside-panel">
           <nav className="aside-nav" aria-label="Điều hướng quản trị">
-            <button
-              className="nav"
-              aria-current={(isAdmin ? reportsPath : path === '/staff') ? 'page' : undefined}
-              onClick={() => navigate(isAdmin ? '/admin/reports' : '/staff')}
-            >
-              Dashboard
-            </button>
+            {isAdmin && (
+              <button
+                className="nav"
+                aria-current={reportsPath ? 'page' : undefined}
+                onClick={() => navigate('/admin/reports')}
+              >
+                Dashboard
+              </button>
+            )}
             <button
               className="nav"
               aria-current={bookingsPath ? 'page' : undefined}

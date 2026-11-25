@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GarageUser } from '../../api/client';
 import { listMovements, listPartOptions } from './api';
-import { StockMovementForm } from './StockMovementForm';
+import { StockMovementForm, type StockMode } from './StockMovementForm';
 import { formatQuantity, movementLabels, type MovementPage, type PartOption, type StockCommand, type StockFilter, type StockMovement } from './types';
 import { useStockCommand } from './useStockCommand';
 
@@ -17,6 +17,22 @@ export function StockMovementsPage({ user }: Props) {
   const [partsLoading, setPartsLoading] = useState(true);
   const [error, setError] = useState('');
   const [partsError, setPartsError] = useState('');
+  const [commandMode, setCommandMode] = useState<StockMode>('receipt');
+  const [selectedPartId, setSelectedPartId] = useState('');
+  const quantityInputRef = useRef<HTMLInputElement>(null);
+
+  const lowStockParts = useMemo(
+    () =>
+      parts
+        .filter((part) => part.active)
+        .sort((a, b) => Number(a.stockQuantity) - Number(b.stockQuantity) || a.code.localeCompare(b.code))
+        .slice(0, 5),
+    [parts],
+  );
+  const outOfStockCount = useMemo(
+    () => parts.filter((part) => part.active && Number(part.stockQuantity) <= 0).length,
+    [parts],
+  );
 
   const fetchMovements = useCallback(async (next: StockFilter, signal?: AbortSignal) => {
     const params = new URLSearchParams({ page: String(next.page), size: '20' });
@@ -52,10 +68,69 @@ export function StockMovementsPage({ user }: Props) {
 
   const currentPage = page ?? emptyPage;
   const unresolved = Boolean(command.attempt);
+
+  function selectQuickRestock(partId: string) {
+    if (unresolved || command.busy) return;
+    setCommandMode('receipt');
+    setSelectedPartId(partId);
+    window.setTimeout(() => quantityInputRef.current?.focus(), 0);
+  }
+
   return <div className="inventory-page">
     <section className="inventory-page-heading"><div><p className="eyebrow">KHO PHỤ TÙNG</p><h1>Lịch sử tồn kho</h1><p className="muted">Theo dõi nhập, điều chỉnh, xuất và hoàn phụ tùng theo từng biến động.</p></div><button className="outline" onClick={() => void refreshCurrent()} disabled={loading || partsLoading}>↻ Làm mới dữ liệu</button></section>
-    {isAdmin && <div className="inventory-command-layout"><StockMovementForm parts={parts} busy={command.busy} locked={unresolved} onSubmit={submitCommand} />
-      <div className="stock-command-aside"><span className="stock-aside-icon">✓</span><h3>Ghi nhận có kiểm soát</h3><p>Mỗi thao tác nhập hoặc điều chỉnh được lưu cùng lý do và một mã yêu cầu riêng để tránh ghi trùng khi thử lại.</p><div className="stock-aside-stat"><span>Phụ tùng trong danh sách</span><b>{parts.length}{parts.length === 100 ? '+' : ''}</b></div></div>
+    {isAdmin && <div className="inventory-command-layout">
+      <StockMovementForm
+        parts={parts}
+        mode={commandMode}
+        partId={selectedPartId}
+        onModeChange={setCommandMode}
+        onPartIdChange={setSelectedPartId}
+        quantityInputRef={quantityInputRef}
+        busy={command.busy}
+        locked={unresolved}
+        onSubmit={submitCommand}
+      />
+      <div className="stock-command-aside card" role="region" aria-label="Phụ tùng tồn thấp cần nhập nhanh">
+        <div className="stock-aside-head">
+          <div>
+            <p className="eyebrow">NHẬP NHANH</p>
+            <h3>Phụ tùng tồn thấp</h3>
+          </div>
+          {outOfStockCount > 0 && <span className="low-stock-alert">{outOfStockCount} hết hàng</span>}
+        </div>
+        <p className="stock-aside-hint">Chọn một phụ tùng bên dưới để điền sẵn vào form nhập kho.</p>
+        {partsLoading ? (
+          <p className="stock-aside-empty">Đang tải danh sách phụ tùng…</p>
+        ) : lowStockParts.length === 0 ? (
+          <p className="stock-aside-empty">Chưa có phụ tùng đang kinh doanh.</p>
+        ) : (
+          <ul className="low-stock-list">
+            {lowStockParts.map((part) => {
+              const qty = Number(part.stockQuantity);
+              const level = qty <= 0 ? 'empty' : qty <= 5 ? 'warn' : 'ok';
+              const isSelected = selectedPartId === part.id;
+              return (
+                <li key={part.id}>
+                  <button
+                    type="button"
+                    className={`low-stock-item${isSelected ? ' selected' : ''}`}
+                    disabled={unresolved || command.busy}
+                    onClick={() => selectQuickRestock(part.id)}
+                  >
+                    <span className="low-stock-meta">
+                      <b>{part.name}</b>
+                      <small>{part.code}</small>
+                    </span>
+                    <span className={`low-stock-qty ${level}`}>
+                      {formatQuantity(part.stockQuantity)} {part.unit}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>}
     {unresolved && <div className="inventory-retry-panel" role="alert"><div><b>Đang chờ xác nhận kết quả</b><p>{command.message || `Mã yêu cầu ${command.attempt?.key} chưa hoàn tất.`}</p><small>Đã giữ nguyên dữ liệu và mã yêu cầu. Không sửa payload trước khi xử lý xong lệnh này.</small></div><div><button type="button" className="outline" disabled={loading} onClick={() => void refreshCurrent()}>Đối soát tồn và lịch sử</button>{command.expired ? <button type="button" onClick={() => { if (window.confirm('Bạn đã đối soát tồn và lịch sử kho?')) command.clearExpired(); }}>Đã đối soát lệnh hết hạn</button> : <button type="button" disabled={command.busy || command.retryBlocked} onClick={command.retry}>{command.busy ? 'Đang thử lại…' : command.retryBlocked ? `Thử lại sau ${command.waitSeconds}s` : 'Thử lại đúng lệnh cũ'}</button>}</div></div>}
     {command.message && !unresolved && <p className="inventory-notice" role="status">{command.message}</p>}

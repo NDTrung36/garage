@@ -219,10 +219,20 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     // Verify Heading
     await expect(page.locator('h1', { hasText: 'Lịch sử tồn kho' })).toBeVisible();
 
-    // In Admin mode, movement command form is visible
+    // In Admin mode, movement command form and low-stock quick restock panel are visible
     const movementLayout = page.locator('.inventory-command-layout');
     await expect(movementLayout).toBeVisible();
-    await expect(movementLayout.locator('select')).toBeVisible();
+    const partSelect = movementLayout.locator('select');
+    await expect(partSelect).toBeVisible();
+    const quickRestock = movementLayout.locator('.stock-command-aside');
+    await expect(quickRestock).toBeVisible();
+    await expect(quickRestock.locator('h3')).toHaveText('Phụ tùng tồn thấp');
+    const firstQuickItem = quickRestock.locator('.low-stock-item').first();
+    if ((await firstQuickItem.count()) > 0) {
+      await firstQuickItem.click();
+      await expect(partSelect).not.toHaveValue('');
+      await expect(firstQuickItem).toHaveClass(/selected/);
+    }
 
     // Verify History Card & Filters
     const card = page.locator('.inventory-table-card');
@@ -356,7 +366,7 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
   });
 
   // --- Test 11: Staff Login & RBAC Boundaries ---
-  test('11. Staff Login & RBAC - Greeting, Limited nav, Access Denied on Admin URLs, No Header', async () => {
+  test('11. Staff Login & RBAC - Bookings default redirect, No Dashboard nav, Access Denied on Admin URLs, No Header', async () => {
     // Log out Admin
     const logoutBtn = page.locator('aside .profile button.outline', { hasText: 'Đăng xuất' });
     await logoutBtn.click();
@@ -372,14 +382,20 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     await expect(sidebar.locator('.profile b')).toHaveText('Staff');
     await expect(sidebar.locator('.profile small')).toHaveText('Nhân viên');
 
-    // Admin-only nav buttons MUST NOT exist
+    // Admin-only nav buttons (including Dashboard) MUST NOT exist
+    await expect(sidebar.locator('button.nav', { hasText: 'Dashboard' })).toHaveCount(0);
     await expect(sidebar.locator('button.nav', { hasText: 'Lịch garage' })).toHaveCount(0);
     await expect(sidebar.locator('button.nav', { hasText: 'Tài khoản nhân viên' })).toHaveCount(0);
 
-    // Verify Staff Greeting (automatically routed to /staff on login)
-    await expect(page).toHaveURL(/\/staff$/);
-    await expect(page.locator('h1', { hasText: 'Xin chào, Staff' })).toBeVisible();
+    // Verify Staff is automatically routed to /staff/bookings on login
+    await expect(page).toHaveURL(/\/staff\/bookings$/);
+    await expect(page.locator('h1', { hasText: 'Lịch tiếp nhận xe' })).toBeVisible();
     await assertNoHeader();
+
+    // Direct navigation to /staff while logged in as Staff should redirect to /staff/bookings
+    await page.goto('/staff');
+    await expect(page).toHaveURL(/\/staff\/bookings$/);
+    await expect(page.locator('h1', { hasText: 'Lịch tiếp nhận xe' })).toBeVisible();
 
     // RBAC 1: Try accessing /admin/reports directly
     await page.goto('/admin/reports');
@@ -389,9 +405,9 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     await expect(deniedReports.locator('h1')).toHaveText('Trang này dành cho quản trị viên');
     await expect(deniedReports.locator('.muted')).toContainText('không có quyền xem báo cáo');
 
-    // Click "Về trang tổng quan"
-    await deniedReports.locator('button', { hasText: 'Về trang tổng quan' }).click();
-    await expect(page).toHaveURL(/\/staff$/);
+    // Click "Về lịch tiếp nhận xe"
+    await deniedReports.locator('button', { hasText: 'Về lịch tiếp nhận xe' }).click();
+    await expect(page).toHaveURL(/\/staff\/bookings$/);
 
     // RBAC 2: Try accessing /admin/schedule directly
     await page.goto('/admin/schedule');
@@ -416,7 +432,14 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     await deniedParts.locator('button', { hasText: 'Mở phụ tùng và tồn kho' }).click();
     await expect(page).toHaveURL(/\/staff\/parts/);
 
-    // Bug 1 Verification: When logging in at an admin URL as Staff, auto-redirect to /staff
+    // RBAC 5: Try accessing /admin/users directly as Staff
+    await page.goto('/admin/users');
+    await assertNoHeader();
+    const deniedUsers = page.locator('.inventory-access-denied');
+    await expect(deniedUsers).toBeVisible();
+    await expect(deniedUsers.locator('h1')).toHaveText('Trang này dành cho quản trị viên');
+
+    // Bug 1 Verification: When logging in at an admin URL as Staff, auto-redirect to /staff/bookings
     const staffLogoutBtn = page.locator('aside .profile button.outline', { hasText: 'Đăng xuất' });
     await staffLogoutBtn.click();
     await expect(page.locator('.login-shell')).toBeVisible();
@@ -425,8 +448,8 @@ test.describe('Admin & Staff Comprehensive E2E Tests', () => {
     await page.locator('input[name="username"]').fill('staff');
     await page.locator('input[name="password"]').fill('123456');
     await page.locator('form.login button', { hasText: 'Đăng nhập' }).click();
-    await expect(page).toHaveURL(/\/staff$/);
-    await expect(page.locator('h1', { hasText: 'Xin chào, Staff' })).toBeVisible();
+    await expect(page).toHaveURL(/\/staff\/bookings$/);
+    await expect(page.locator('h1', { hasText: 'Lịch tiếp nhận xe' })).toBeVisible();
 
     expect(uncaughtExceptions).toEqual([]);
   });
