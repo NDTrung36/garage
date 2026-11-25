@@ -1,12 +1,14 @@
 package vn.garage.repair.infrastructure;
 
 import java.math.BigDecimal;
+import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.stereotype.Repository;
 import vn.garage.repair.domain.PublicBookingLookupRepository;
 
@@ -18,7 +20,7 @@ public class JdbcPublicBookingLookupRepository implements PublicBookingLookupRep
     @Override
     public long findCustomerIdByPhone(String phone) {
         List<Long> ids = db.query("SELECT id FROM dbo.customers WHERE phone_normalized=?",
-                (rs, row) -> rs.getLong(1), phone);
+                (rs, row) -> rs.getLong(1), new SqlParameterValue(Types.VARCHAR, phone));
         return ids.isEmpty() ? 0 : ids.getFirst();
     }
 

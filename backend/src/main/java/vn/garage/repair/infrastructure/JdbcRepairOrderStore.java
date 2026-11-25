@@ -41,6 +41,28 @@ public class JdbcRepairOrderStore implements RepairOrderStore {
     }
 
     @Override
+    public Optional<RepairOrderContext> findByIdForUpdate(long repairOrderId, long expectedBookingId) {
+        return db.query("""
+                SELECT id,booking_id,status,version
+                FROM dbo.repair_orders WITH (UPDLOCK,HOLDLOCK,INDEX(PK_repair_orders))
+                WHERE id=?
+                """, (rs, row) -> rs.getLong("booking_id") == expectedBookingId
+                ? new RepairOrderContext(rs.getLong("id"),
+                        RepairStatus.valueOf(rs.getString("status")), rs.getLong("version"), null)
+                : null, repairOrderId).stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    @Override
+    public Optional<OrderHeader> findHeader(long repairOrderId) {
+        return db.query("""
+                SELECT odometer_km,condition_notes,internal_notes
+                FROM dbo.repair_orders WHERE id=?
+                """, (rs, row) -> new OrderHeader((Integer) rs.getObject("odometer_km"),
+                rs.getString("condition_notes"), rs.getString("internal_notes")),
+                repairOrderId).stream().findFirst();
+    }
+
+    @Override
     public Optional<RepairOrderContext> findById(long repairOrderId) {
         // Keep the immutable vehicle hint separate from the order read. Completion writes booking then order.
         return findBookingId(repairOrderId).flatMap(bookingId -> {

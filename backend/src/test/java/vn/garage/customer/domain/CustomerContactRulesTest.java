@@ -18,5 +18,8 @@ class CustomerContactRulesTest {
         assertEquals("Nguyễn Văn An", CustomerContactRules.normalizeName("  Nguyễn   Văn An  "));
         assertEquals("59A112345", CustomerContactRules.normalizePlate("59a1-123.45"));
         assertThrows(IllegalArgumentException.class, () -> CustomerContactRules.normalizePlate("59A1-@123"));
+        assertThrows(IllegalArgumentException.class, () -> CustomerContactRules.normalizePlateDisplay("30A\n12345"));
+        assertThrows(IllegalArgumentException.class, () -> CustomerContactRules.normalizePlateDisplay("---"));
+        assertEquals("30A 123.45", CustomerContactRules.normalizePlateDisplay(" 30a   123.45 "));
     }
 }

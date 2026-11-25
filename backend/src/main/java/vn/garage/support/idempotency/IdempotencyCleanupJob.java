@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @Component
 public class IdempotencyCleanupJob {
     private static final int BATCH_SIZE = 500;
+    private static final int MAX_BATCHES_PER_RUN = 20;
     private final JdbcIdempotencyStore store;
     private final Clock clock;
 
@@ -28,7 +29,13 @@ public class IdempotencyCleanupJob {
 
     @Scheduled(cron = "0 0 * * * *", zone = "Asia/Ho_Chi_Minh")
     public int cleanExpiredBatch() {
-        return store.deleteExpiredBatch(BATCH_SIZE,
-                OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC));
+        OffsetDateTime now = OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
+        int total = 0;
+        for (int batch = 0; batch < MAX_BATCHES_PER_RUN; batch++) {
+            int deleted = store.deleteExpiredBatch(BATCH_SIZE, now);
+            total += deleted;
+            if (deleted < BATCH_SIZE) break;
+        }
+        return total;
     }
 }

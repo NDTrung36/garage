@@ -45,7 +45,7 @@ public class UserManagementService {
         String normalized = normalizeUsername(username);
         validatePassword(password);
         validateRole(role);
-        UserEntity actor=users.findById(actorId).orElseThrow();
+        UserEntity actor = users.findById(actorId).orElseThrow(UserNotFoundException::new);
         if (!actor.isActive() || !actor.getRole().equals("ADMIN")) throw new IllegalStateException("FORBIDDEN");
         if (users.existsByUsername(normalized)) throw new IllegalStateException("USERNAME_EXISTS");
         UserView created;
@@ -115,7 +115,7 @@ public class UserManagementService {
         if (!v.matches("[a-z0-9._-]{3,100}")) throw new IllegalArgumentException("INVALID_USERNAME"); return v;
     }
     public static void validatePassword(String value) {
-        if (value == null || value.length() < 6 || value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw new IllegalArgumentException("INVALID_PASSWORD");
+        if (value == null || value.isBlank() || value.length() < 6 || value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw new IllegalArgumentException("INVALID_PASSWORD");
     }
     private static void validateRole(String role) { if (!"ADMIN".equals(role) && !"STAFF".equals(role)) throw new IllegalArgumentException("INVALID_ROLE"); }
 }

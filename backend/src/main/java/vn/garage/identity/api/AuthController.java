@@ -63,13 +63,16 @@ public class AuthController {
             throw new BadCredentialsException("INVALID_CREDENTIALS");
         }
         loginRateLimiter.clearFailures(request, body.username());
+        Authentication sessionAuth = auth.getPrincipal() instanceof GaragePrincipal principal
+                ? UsernamePasswordAuthenticationToken.authenticated(principal.withoutPassword(), null, auth.getAuthorities())
+                : auth;
         request.changeSessionId();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(auth);
+        context.setAuthentication(sessionAuth);
         SecurityContextHolder.setContext(context);
         request.getSession(true).setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
         csrfRepository.saveToken(null, request, null);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response(auth));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response(sessionAuth));
     }
 
     @GetMapping("/me")

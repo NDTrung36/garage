@@ -56,7 +56,7 @@ public class RepairCompletionService {
     private Result completeInTransaction(long orderId, long expectedVersion, long actorId) {
         long bookingId = orders.findBookingId(orderId).orElseThrow(RepairOrderService.RepairOrderNotFound::new);
         var booking = bookings.lockForCheckIn(bookingId).orElseThrow(InconsistentRepair::new);
-        var order = orders.findByIdForUpdate(orderId).orElseThrow(InconsistentRepair::new);
+        var order = orders.findByIdForUpdate(orderId, bookingId).orElseThrow(InconsistentRepair::new);
 
         if (order.status() == RepairStatus.COMPLETED) {
             if (booking.status() != BookingStatus.COMPLETED) throw new InconsistentRepair();

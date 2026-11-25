@@ -11,6 +11,7 @@ class UserManagementServiceTest {
     @Test void passwordRequiresSixCharactersAndAtMost72Utf8Bytes() {
         assertDoesNotThrow(() -> UserManagementService.validatePassword("123456"));
         assertThrows(IllegalArgumentException.class, () -> UserManagementService.validatePassword("12345"));
+        assertThrows(IllegalArgumentException.class, () -> UserManagementService.validatePassword("      "));
         assertDoesNotThrow(() -> UserManagementService.validatePassword("é".repeat(36)));
         assertThrows(IllegalArgumentException.class, () -> UserManagementService.validatePassword("é".repeat(37)));
     }
