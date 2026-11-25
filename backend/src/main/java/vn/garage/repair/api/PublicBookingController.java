@@ -42,9 +42,13 @@ public class PublicBookingController {
         long slotId;
         try { slotId = positiveId(body.slotId()); }
         catch (NumberFormatException ex) { throw new IllegalArgumentException("INVALID_SLOT_ID"); }
+        BookingNotificationChannel channel = parseChannel(body.notificationChannel());
+        if (channel != null && !notificationConfiguration.availableChannels().contains(channel)) {
+            throw new IllegalArgumentException("INVALID_NOTIFICATION_CHANNEL");
+        }
         GuestBookingRequest request = GuestBookingRequest.create(body.contact().fullName(), body.contact().phone(),
                 body.vehicle().type(), body.vehicle().plateNumber(), body.vehicle().brand(), body.vehicle().model(),
-                serviceIds, slotId, body.note(), parseChannel(body.notificationChannel()));
+                serviceIds, slotId, body.note(), channel);
         return ResponseEntity.status(201).body(bookings.create(request, key));
     }
 

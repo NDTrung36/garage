@@ -17,7 +17,6 @@ import vn.garage.repair.domain.BookingSlotPolicy;
 import vn.garage.repair.domain.BookingSlotRepository;
 import vn.garage.repair.domain.BookingNotificationStore;
 import vn.garage.repair.domain.GuestBookingRequest;
-import vn.garage.repair.infrastructure.JdbcBookingNotificationStore;
 import vn.garage.support.idempotency.IdempotencyExecutor;
 
 @Service
@@ -49,7 +48,7 @@ public class GuestBookingService {
     public GuestBookingService(JdbcTemplate db, IdempotencyExecutor idempotency, BookingSlotRepository slots,
             BookingServiceCatalog services, CustomerVehicleOnboarding customers, ObjectMapper json,
             Clock clock) {
-        this(db, idempotency, slots, services, customers, json, clock, new JdbcBookingNotificationStore(db));
+        this(db, idempotency, slots, services, customers, json, clock, null);
     }
 
     public GuestBookingService(JdbcTemplate db, IdempotencyExecutor idempotency, BookingSlotRepository slots,
@@ -122,7 +121,7 @@ public class GuestBookingService {
                         VALUES(?,?,?,?)
                         """, bookingId, service.id(), service.name(), service.referencePrice());
             }
-            if (request.notificationChannel() != null) {
+            if (request.notificationChannel() != null && notifications != null) {
                 OffsetDateTime expiresAt = now.plusMinutes(15);
                 if (slot.startsAt().isBefore(expiresAt)) expiresAt = slot.startsAt();
                 notifications.enqueue(bookingId, request.notificationChannel(), 0, slot.startsAt(), now, expiresAt);

@@ -68,7 +68,7 @@ export function AdminReportsPage() {
       ]),
     ];
     const csv = `\uFEFF${rows.map(row => row.map(value => {
-      const safeValue = /^[=+@\-]/.test(value) ? `'${value}` : value;
+      const safeValue = /^[\t\r\n]|^\s*[=+@\-]/.test(value) ? `'${value}` : value;
       return `"${safeValue.replaceAll('"', '""')}"`;
     }).join(',')).join('\r\n')}`;
     const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -93,7 +93,7 @@ export function AdminReportsPage() {
     <form className="report-filters card" onSubmit={event => void load(event)}>
       <label>Từ ngày<input type="date" value={from} max={through} onChange={event => setFrom(event.target.value)} required /></label>
       <label>Đến ngày<input type="date" value={through} min={from} onChange={event => setThrough(event.target.value)} required /></label>
-      <div className="report-presets"><button type="button" className="outline" onClick={() => setPreset(0)}>Hôm nay</button><button type="button" className="outline" onClick={() => setPreset(6)}>7 ngày qua</button><button type="button" className="outline" onClick={() => { const now = new Date(); setFrom(dateString(new Date(now.getFullYear(), now.getMonth(), 1))); setThrough(dateString(now)); }}>Tháng này</button></div>
+      <div className="report-presets"><button type="button" className="outline" onClick={() => setPreset(0)}>Hôm nay</button><button type="button" className="outline" onClick={() => setPreset(6)}>7 ngày qua</button><button type="button" className="outline" onClick={() => { const today = dateString(new Date()); setFrom(`${today.slice(0, 8)}01`); setThrough(today); }}>Tháng này</button></div>
       <label>Ngưỡng tồn thấp<input type="number" min="0" max="1000000" step="0.001" value={threshold} onChange={event => setThreshold(event.target.value)} required /></label>
       <button disabled={busy}>{busy ? 'Đang tải…' : 'Xem báo cáo'}</button>
     </form>

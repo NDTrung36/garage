@@ -1,5 +1,7 @@
 package vn.garage.inventory.application;
 
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.garage.inventory.domain.Part;
@@ -7,15 +9,27 @@ import vn.garage.inventory.domain.PartPage;
 import vn.garage.inventory.domain.PartRepository;
 import vn.garage.inventory.domain.PartView;
 import vn.garage.support.audit.AuditWriter;
+import vn.garage.support.transaction.SqlServerWriteTransactions;
 
 @Service
 public class PartCatalog {
     private final PartRepository parts;
     private final AuditWriter audit;
+    private final SqlServerWriteTransactions writes;
 
-    public PartCatalog(PartRepository parts, AuditWriter audit) {
+    @Autowired
+    public PartCatalog(PartRepository parts, AuditWriter audit, SqlServerWriteTransactions writes) {
         this.parts = parts;
         this.audit = audit;
+        this.writes = writes;
+    }
+
+    public PartCatalog(PartRepository parts, AuditWriter audit) {
+        this(parts, audit, null);
+    }
+
+    private <T> T write(Supplier<T> work) {
+        return writes == null ? work.get() : writes.execute(work);
     }
 
     public static final class NotFound extends RuntimeException { }
@@ -45,7 +59,6 @@ public class PartCatalog {
         }
     }
 
-    @Transactional
     public PartView update(long id, String name, String unit, String vehicleType, Long referencePrice,
                            Boolean active, long expectedVersion, String actorRole, long actorId) {
         requireAdmin(actorRole);
@@ -59,18 +72,20 @@ public class PartCatalog {
             throw new IllegalArgumentException("INVALID_VEHICLE_TYPE");
         if (referencePrice != null && (referencePrice < 0 || referencePrice > 9_007_199_254_740_991L))
             throw new IllegalArgumentException("INVALID_REFERENCE_PRICE");
-        try {
-            PartView before = parts.findById(id).orElseThrow(NotFound::new);
-            PartView updated = parts.update(id, name, unit, vehicleType, referencePrice, active, expectedVersion)
-                    .orElseThrow(NotFound::new);
-            audit.write(actorId, "PART_UPDATED", "part", id, null,
-                    PartAuditSnapshot.from(before), PartAuditSnapshot.from(updated));
-            return updated;
-        } catch (PartRepository.StaleVersion stale) {
-            throw new IllegalStateException("STALE_VERSION", stale);
-        } catch (PartRepository.UnitLocked locked) {
-            throw new UnitLocked();
-        }
+        return write(() -> {
+            try {
+                PartRepository.UpdatedPart result = parts.updateWithBefore(
+                        id, name, unit, vehicleType, referencePrice, active, expectedVersion)
+                        .orElseThrow(NotFound::new);
+                audit.write(actorId, "PART_UPDATED", "part", id, null,
+                        PartAuditSnapshot.from(result.before()), PartAuditSnapshot.from(result.after()));
+                return result.after();
+            } catch (PartRepository.StaleVersion stale) {
+                throw new IllegalStateException("STALE_VERSION", stale);
+            } catch (PartRepository.UnitLocked locked) {
+                throw new UnitLocked();
+            }
+        });
     }
 
     private static void requireAdmin(String actorRole) {

@@ -19,7 +19,8 @@ public final class BookingSlotPolicy {
         if (closed || startsAt.isBefore(now.plusMinutes(minimumLeadMinutes))) {
             throw new IllegalArgumentException("SLOT_UNAVAILABLE");
         }
-        if (startsAt.toLocalDate().isAfter(now.toLocalDate().plusDays(maximumAdvanceDays))) {
+        if (startsAt.withOffsetSameInstant(now.getOffset()).toLocalDate()
+                .isAfter(now.toLocalDate().plusDays(maximumAdvanceDays))) {
             throw new IllegalArgumentException("SLOT_UNAVAILABLE");
         }
     }

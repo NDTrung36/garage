@@ -77,7 +77,7 @@ public class PublicBookingRateLimitFilter extends OncePerRequestFilter {
 
     private void limited(HttpServletResponse response, long seconds) throws IOException {
         response.setStatus(429); response.setHeader("Retry-After", Long.toString(seconds));
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setContentType("application/json;charset=UTF-8");
         json.writeValue(response.getWriter(), Map.of("code", "PUBLIC_RATE_LIMITED", "message", "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."));
     }
 

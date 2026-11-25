@@ -4,9 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.garage.reporting.application.AdminReportQuery;
+import vn.garage.reporting.domain.AdminReportStore;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -43,7 +43,7 @@ class AdminReportsApiTest {
 
     @Test
     void queryRejectsNegativeOrMoreThanThreeDecimalPlaces() {
-        var query = new AdminReportQuery(mock(JdbcTemplate.class));
+        var query = new AdminReportQuery(mock(AdminReportStore.class));
         var from = LocalDate.of(2026, 11, 1);
         var through = LocalDate.of(2026, 11, 25);
         assertThrows(IllegalArgumentException.class, () -> query.load(from, through, new BigDecimal("-0.1")));

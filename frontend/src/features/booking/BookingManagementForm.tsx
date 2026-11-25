@@ -61,7 +61,10 @@ export function BookingManagementForm({ userId, booking, action, onClose, onChan
   const [message, setMessage] = useState('');
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [loadedDate, setLoadedDate] = useState('');
+  const [slotReload, setSlotReload] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [retryAt, setRetryAt] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [retryPending, setRetryPending] = useState<Pending | null>(() => listPendingManagement(userId)
     .find(entry => entry.booking.id === booking.id && entry.action === action) ?? null);
   const request = useRef<AbortController | null>(null);
@@ -73,10 +76,21 @@ export function BookingManagementForm({ userId, booking, action, onClose, onChan
   }, []);
 
   useEffect(() => {
+    if (retryAt <= Date.now()) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= retryAt) window.clearInterval(timer);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
+
+  useEffect(() => {
     if (action !== 'reschedule') return;
     const controller = new AbortController();
     setLoadingSlots(true);
-    setMessage('');
+    if (slotReload === 0) setMessage('');
     void listRescheduleSlots(date, booking.vehicleType as VehicleType, controller.signal).then((available) => {
       if (controller.signal.aborted) return;
       const choices = available.filter((slot) => slot.id !== booking.slotId);
@@ -87,7 +101,7 @@ export function BookingManagementForm({ userId, booking, action, onClose, onChan
       if (!controller.signal.aborted) setMessage(cause instanceof Error ? cause.message : 'Không tải được khung giờ.');
     }).finally(() => { if (!controller.signal.aborted) setLoadingSlots(false); });
     return () => controller.abort();
-  }, [action, booking.slotId, booking.vehicleType, date]);
+  }, [action, booking.slotId, booking.vehicleType, date, slotReload]);
 
   const ended = booking.endsAt !== null && Date.now() > Date.parse(booking.endsAt);
   const title = action === 'reschedule' ? 'Đổi lịch hẹn' : action === 'cancel' ? 'Hủy lịch hẹn' : 'Xác nhận khách không đến';
@@ -151,13 +165,21 @@ export function BookingManagementForm({ userId, booking, action, onClose, onChan
       if (cause instanceof ApiError && cause.status === 409) {
         clearPending();
         setMessage(cause.message);
-        if (cause.code === 'STALE_VERSION' || cause.code === 'BOOKING_STATE_CONFLICT') onRefresh(cause.message);
-      } else if (cause instanceof ApiError && cause.status < 500) {
+        if (cause.code === 'STALE_VERSION' || cause.code === 'BOOKING_STATE_CONFLICT') {
+          onRefresh(cause.message);
+        } else if (action === 'reschedule' && (cause.code === 'SLOT_FULL' || cause.code === 'SLOT_UNAVAILABLE')) {
+          setSlotReload((value) => value + 1);
+        }
+      } else if (cause instanceof ApiError && cause.status < 500 && cause.code !== 'CSRF_INVALID' && cause.code !== 'CSRF_UNAVAILABLE') {
         clearPending();
         setMessage(cause.message);
       } else {
         setRetryPending(pending);
-        setMessage('Chưa rõ máy chủ đã lưu thao tác hay chưa. Gửi lại đúng yêu cầu để đối soát.');
+        const waitMs = cause instanceof ApiError ? cause.retryAfterMs ?? 0 : 0;
+        if (waitMs > 0) setRetryAt(Date.now() + waitMs);
+        setMessage(cause instanceof ApiError && cause.status === 503
+          ? cause.message
+          : 'Chưa rõ máy chủ đã lưu thao tác hay chưa. Gửi lại đúng yêu cầu để đối soát.');
       }
     } finally {
       request.current = null;
@@ -195,7 +217,12 @@ export function BookingManagementForm({ userId, booking, action, onClose, onChan
         {retryPending ? 'Đối chiếu lịch' : 'Đóng'}
       </button>
       {retryPending
-        ? <button type="button" disabled={busy} onClick={() => void send(retryPending)}>Gửi lại cùng mã yêu cầu</button>
+        ? (() => {
+            const waitSeconds = retryAt > nowMs ? Math.ceil((retryAt - nowMs) / 1000) : 0;
+            return <button type="button" disabled={busy || waitSeconds > 0} onClick={() => void send(retryPending)}>
+              {waitSeconds > 0 ? `Thử lại sau ${waitSeconds}s` : 'Gửi lại cùng mã yêu cầu'}
+            </button>;
+          })()
         : <button type="submit" disabled={busy || (action === 'no-show' && !ended) || (action === 'reschedule' && (loadedDate !== date || !slotId))}>
           {busy ? 'Đang xử lý…' : action === 'reschedule' ? 'Xác nhận đổi lịch' : action === 'cancel' ? 'Xác nhận hủy lịch' : 'Đánh dấu không đến'}
         </button>}

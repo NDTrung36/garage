@@ -23,6 +23,7 @@ class PublicBookingRateLimitFilterTest {
             if (i == 10) {
                 assertEquals(429, response.getStatus());
                 assertEquals("600", response.getHeader("Retry-After"));
+                assertTrue(response.getContentType().contains("charset=UTF-8"));
                 assertTrue(response.getContentAsString().contains("PUBLIC_RATE_LIMITED"));
             }
         }
