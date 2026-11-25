@@ -1,0 +1,1275 @@
+/* ==========================================================================
+   Staff Repair Orders — Compact Precision Workshop Workspace
+   ========================================================================== */
+
+.repair-orders-page,
+.repair-order-page {
+  --ro-primary: #146b50;
+  --ro-primary-hover: #0e503b;
+  --ro-forest: #133d30;
+  --ro-surface: #ffffff;
+  --ro-surface-subtle: #f6faf7;
+  --ro-surface-tint: #ebf5ef;
+  --ro-border: #dfe8e2;
+  --ro-border-subtle: #edf2ee;
+  --ro-ink: #17251f;
+  --ro-ink-secondary: #4d6359;
+  --ro-muted: #6c7c73;
+  --ro-danger: #b42318;
+  --ro-danger-bg: #fef3f2;
+  --ro-danger-border: #f4c7c3;
+  --ro-radius: 12px;
+  --ro-radius-sm: 8px;
+
+  display: grid;
+  gap: 12px;
+  max-inline-size: 1360px;
+  margin-inline: auto;
+  color: var(--ro-ink);
+}
+
+.repair-orders-page section,
+.repair-order-page section {
+  margin: 0;
+}
+
+.repair-orders-page .card,
+.repair-order-page .card {
+  background: var(--ro-surface);
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius);
+  box-shadow: 0 1px 2px rgba(19, 61, 48, 0.04);
+}
+
+.ro-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Shared Pills & Badges ---------- */
+.ro-pill {
+  display: inline-flex;
+  align-items: safe center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.ro-pill-active {
+  background: #e7f6ee;
+  color: var(--ro-primary);
+  border: 1px solid #bce4ce;
+}
+
+.ro-pill-complete {
+  background: #eef1f0;
+  color: #56645d;
+  border: 1px solid #dce2de;
+}
+
+.ro-pill-meta {
+  background: var(--ro-surface-subtle);
+  color: var(--ro-ink-secondary);
+  border: 1px solid var(--ro-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-pill-version {
+  background: #edf2ef;
+  color: var(--ro-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-status-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--ro-primary);
+  flex-shrink: 0;
+}
+
+.ro-plate {
+  display: inline-flex;
+  align-items: safe center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #eef5f1;
+  border: 1px solid #d4e4db;
+  color: var(--ro-forest);
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.3px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Shared Compact Buttons ---------- */
+.ro-btn-primary {
+  display: inline-flex;
+  align-items: safe center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--ro-primary);
+  color: #ffffff;
+  border: 1px solid var(--ro-primary);
+  border-radius: var(--ro-radius-sm);
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.ro-btn-primary:hover:not(:disabled) {
+  background: var(--ro-primary-hover);
+  border-color: var(--ro-primary-hover);
+}
+
+.ro-btn-secondary {
+  display: inline-flex;
+  align-items: safe center;
+  justify-content: center;
+  gap: 6px;
+  background: #ffffff;
+  color: var(--ro-ink);
+  border: 1px solid #cad8d0;
+  border-radius: var(--ro-radius-sm);
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.ro-btn-secondary:hover:not(:disabled) {
+  background: var(--ro-surface-subtle);
+  border-color: var(--ro-primary);
+  color: var(--ro-primary);
+}
+
+.ro-btn-ghost {
+  display: inline-flex;
+  align-items: safe center;
+  gap: 4px;
+  background: transparent;
+  color: var(--ro-primary);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ro-btn-ghost:hover:not(:disabled) {
+  background: var(--ro-surface-tint);
+}
+
+.ro-btn-danger-ghost {
+  display: inline-flex;
+  align-items: safe center;
+  gap: 4px;
+  background: transparent;
+  color: var(--ro-danger);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ro-btn-danger-ghost:hover:not(:disabled) {
+  background: var(--ro-danger-bg);
+  border-color: var(--ro-danger-border);
+}
+
+/* ==========================================================================
+   LIST PAGE (/staff/repair-orders)
+   ========================================================================== */
+.ro-list-header {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ro-list-header-title {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.ro-list-header-title .eyebrow {
+  margin: 0;
+}
+
+.ro-list-header-title h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+}
+
+.ro-list-header-title .muted {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ro-list-header-actions {
+  display: flex;
+  align-items: safe center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.repair-orders-page .repair-order-toolbar {
+  padding: 10px 14px;
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.repair-orders-page .repair-order-toolbar > .ro-segmented {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: safe center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #edf3ef;
+  border: 1px solid var(--ro-border);
+}
+
+.ro-segmented button {
+  background: transparent;
+  color: var(--ro-ink-secondary);
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ro-segmented button:hover {
+  color: var(--ro-ink);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.ro-segmented button[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--ro-primary);
+  box-shadow: 0 1px 3px rgba(19, 61, 48, 0.12);
+}
+
+.repair-orders-page .repair-order-toolbar > .ro-toolbar-right {
+  display: flex;
+  flex-direction: row;
+  align-items: safe center;
+  gap: 10px;
+  flex: 1 1 280px;
+  justify-content: flex-end;
+  min-inline-size: 0;
+}
+
+.ro-search-input {
+  inline-size: min(320px, 100%);
+  padding: 7px 11px;
+  border: 1px solid #d5e0d9;
+  border-radius: var(--ro-radius-sm);
+  font-size: 13px;
+  font-weight: 400;
+  background: var(--ro-surface-subtle);
+  color: var(--ro-ink);
+}
+
+.ro-search-input:focus {
+  background: #ffffff;
+  border-color: var(--ro-primary);
+  outline: 2px solid rgba(20, 107, 80, 0.18);
+}
+
+.ro-count-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ro-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-list-table-wrap {
+  container-type: inline-size;
+  overflow: auto;
+  max-block-size: min(68vh, 620px);
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.ro-list-table {
+  inline-size: 100%;
+  min-inline-size: 680px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.ro-list-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.ro-list-table th {
+  background: #f5f9f6;
+  color: var(--ro-ink-secondary);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--ro-border);
+  white-space: nowrap;
+}
+
+.ro-list-table td {
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--ro-border-subtle);
+  vertical-align: middle;
+}
+
+.ro-list-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.ro-list-table .repair-order-row {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.ro-list-table .repair-order-row:hover {
+  background: #f6fbf8;
+}
+
+.ro-list-table .repair-order-row:focus-visible {
+  outline: 2px solid var(--ro-primary);
+  outline-offset: -2px;
+}
+
+.ro-cell-stack {
+  display: grid;
+  gap: 2px;
+}
+
+.ro-cell-stack small {
+  margin: 0;
+  font-size: 11px;
+  color: var(--ro-muted);
+}
+
+.ro-cell-inline {
+  display: flex;
+  align-items: safe center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ro-source-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #eff4f1;
+  color: var(--ro-ink-secondary);
+}
+
+@container (inline-size < 640px) {
+  .ro-list-table {
+    min-inline-size: 100%;
+  }
+
+  .ro-list-table,
+  .ro-list-table thead,
+  .ro-list-table tbody,
+  .ro-list-table tr,
+  .ro-list-table td {
+    display: block;
+  }
+
+  .ro-list-table thead {
+    display: none;
+  }
+
+  .ro-list-table .repair-order-row {
+    padding: 12px 14px;
+    border-block-end: 1px solid var(--ro-border);
+    display: grid;
+    gap: 6px;
+  }
+
+  .ro-list-table td {
+    padding: 0;
+    border: 0;
+  }
+}
+
+/* ==========================================================================
+   DETAIL WORKSPACE (/staff/repair-orders/:id)
+   ========================================================================== */
+
+/* ---------- TIER 1: Unified Compact Command Header ---------- */
+.ro-command-card {
+  padding: 12px 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.ro-command-top {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--ro-border-subtle);
+  flex-wrap: wrap;
+}
+
+.ro-command-crumbs {
+  display: flex;
+  align-items: safe center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.ro-command-crumbs .text-button {
+  padding: 4px 8px 4px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ro-primary);
+}
+
+.ro-command-crumbs .text-button:hover {
+  background: var(--ro-surface-tint);
+  border-radius: 6px;
+}
+
+.ro-crumb-sep {
+  color: #c2cfc7;
+  font-size: 12px;
+  user-select: none;
+}
+
+.ro-command-actions {
+  display: flex;
+  align-items: safe center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ro-command-bottom {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ro-identity {
+  display: flex;
+  align-items: safe center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.ro-identity h1 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+.ro-chip {
+  display: inline-flex;
+  align-items: safe center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--ro-surface-subtle);
+  border: 1px solid var(--ro-border-subtle);
+  font-size: 12.5px;
+  color: var(--ro-ink);
+  min-inline-size: 0;
+}
+
+.ro-chip b {
+  font-weight: 700;
+}
+
+.ro-chip-muted {
+  color: var(--ro-muted);
+  font-size: 12px;
+}
+
+.ro-totals-strip {
+  display: inline-flex;
+  align-items: safe center;
+  gap: 10px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 10px;
+  background: var(--ro-surface-subtle);
+  border: 1px solid var(--ro-border);
+  flex-wrap: wrap;
+}
+
+.ro-total-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ro-muted);
+}
+
+.ro-total-item b {
+  font-size: 13px;
+  color: var(--ro-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-total-sep {
+  inline-size: 1px;
+  block-size: 16px;
+  background: #d5e0d9;
+}
+
+.ro-total-grand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 7px;
+  background: var(--ro-forest);
+  color: #ffffff;
+}
+
+.ro-total-grand span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #b4d8c4;
+}
+
+.ro-total-grand b {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Compact Invoice Strip (when completed) ---------- */
+.ro-invoice-strip {
+  padding: 10px 16px;
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #f2faf5;
+  border-color: #bfe2ce;
+}
+
+.ro-invoice-main {
+  display: flex;
+  align-items: safe center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ro-invoice-main h2 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ro-forest);
+}
+
+.ro-invoice-meta {
+  font-size: 12.5px;
+  color: var(--ro-ink-secondary);
+  margin: 0;
+}
+
+/* ---------- TIER 2: Compact 2-Column Info Strip ---------- */
+.ro-info-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.ro-panel {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.ro-panel-head {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.ro-panel-title {
+  display: flex;
+  align-items: safe center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.ro-panel-title h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ro-ink);
+  letter-spacing: -0.1px;
+}
+
+.ro-panel-badge {
+  display: inline-flex;
+  align-items: safe center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ro-surface-tint);
+  color: var(--ro-primary);
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-panel-badge.neutral {
+  background: #eef2ef;
+  color: var(--ro-ink-secondary);
+}
+
+.ro-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: var(--ro-radius-sm);
+  background: var(--ro-surface-subtle);
+  border: 1px solid var(--ro-border-subtle);
+}
+
+.ro-facts-grid > div {
+  min-inline-size: 0;
+}
+
+.ro-facts-grid dt {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: var(--ro-muted);
+}
+
+.ro-facts-grid dd {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ro-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+/* Inline Intake Edit Form */
+.ro-intake-edit {
+  margin: 0;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--ro-border-subtle);
+}
+
+.ro-intake-edit fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.ro-intake-edit legend {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ro-ink-secondary);
+  margin-block-end: 6px;
+}
+
+.ro-intake-edit label {
+  margin: 0;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--ro-ink-secondary);
+}
+
+.ro-intake-edit input,
+.ro-intake-edit textarea {
+  padding: 7px 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border: 1px solid #d4dfd8;
+  border-radius: 7px;
+  font-family: inherit;
+}
+
+.ro-intake-edit textarea {
+  min-block-size: 52px;
+  resize: vertical;
+}
+
+/* Requested Services Compact List */
+.ro-services-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  max-block-size: 112px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.ro-services-list li {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--ro-surface-subtle);
+  border: 1px solid var(--ro-border-subtle);
+  font-size: 12.5px;
+}
+
+.ro-service-name {
+  font-weight: 600;
+  color: var(--ro-ink);
+  min-inline-size: 0;
+}
+
+.ro-service-price {
+  color: var(--ro-ink-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-empty-inline {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--ro-radius-sm);
+  background: var(--ro-surface-subtle);
+  color: var(--ro-muted);
+  font-size: 12.5px;
+}
+
+/* ---------- TIER 3: Main 2-Column Split Workspace ---------- */
+.ro-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.ro-work-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.ro-work-head {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--ro-border-subtle);
+}
+
+.ro-work-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--ro-ink);
+}
+
+.ro-work-sub {
+  font-size: 11.5px;
+  color: var(--ro-muted);
+  margin: 1px 0 0;
+}
+
+/* Compact Workspace Data Table */
+.ro-table-wrap {
+  container-type: inline-size;
+  overflow: auto;
+  max-block-size: 270px;
+  border: 1px solid var(--ro-border-subtle);
+  border-radius: var(--ro-radius-sm);
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.ro-compact-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+
+.ro-compact-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.ro-compact-table th {
+  background: #f5f9f6;
+  color: var(--ro-ink-secondary);
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.35px;
+  text-transform: uppercase;
+  padding: 7px 9px;
+  border-block-end: 1px solid var(--ro-border);
+  white-space: nowrap;
+}
+
+.ro-compact-table td {
+  padding: 7px 9px;
+  border-block-end: 1px solid var(--ro-border-subtle);
+  vertical-align: middle;
+}
+
+.ro-compact-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.ro-compact-table tbody tr:hover {
+  background: #f9fcfa;
+}
+
+.ro-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-row-actions {
+  display: inline-flex;
+  align-items: safe center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* Compact Inline Action Forms (Labor & Parts) */
+.ro-inline-box {
+  background: var(--ro-surface-subtle);
+  border: 1px solid var(--ro-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.ro-inline-box fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.ro-inline-box-head {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ro-inline-box legend,
+.ro-inline-box h3 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  color: var(--ro-ink-secondary);
+}
+
+.ro-inline-box label {
+  margin: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ro-ink-secondary);
+  min-inline-size: 0;
+}
+
+.ro-inline-box input,
+.ro-inline-box select {
+  padding: 6px 9px;
+  block-size: 34px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  border: 1px solid #d1ddd6;
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--ro-ink);
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.ro-inline-box .ro-btn-primary,
+.ro-inline-box .ro-btn-secondary {
+  min-block-size: 34px;
+}
+
+.ro-inline-hint {
+  font-size: 11px;
+  color: var(--ro-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-inline-hint b {
+  color: var(--ro-primary);
+}
+
+.ro-inline-box input:focus,
+.ro-inline-box select:focus {
+  border-color: var(--ro-primary);
+  outline: 2px solid rgba(20, 107, 80, 0.18);
+}
+
+.ro-labor-row-top {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+  gap: 8px;
+}
+
+.ro-labor-row-top.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ro-labor-row-bottom {
+  display: grid;
+  grid-template-columns: minmax(82px, 0.55fr) minmax(120px, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.ro-labor-row-bottom .ro-submit-group {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ro-compact-stock-form {
+  display: grid;
+  gap: 8px;
+}
+
+.ro-stock-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.ro-stock-row > label:first-child {
+  grid-column: 1 / -1;
+}
+
+.ro-stock-meta {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ro-muted);
+  margin: 0;
+}
+
+.ro-stock-meta b {
+  color: var(--ro-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Parts Compact List */
+.ro-parts-list {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--ro-border-subtle);
+  border-radius: var(--ro-radius-sm);
+  max-block-size: 230px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.ro-part-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 11px;
+  border-block-end: 1px solid var(--ro-border-subtle);
+  background: #ffffff;
+}
+
+.ro-part-row:last-child {
+  border-block-end: 0;
+}
+
+.ro-part-row:hover {
+  background: #f9fcfa;
+}
+
+.ro-part-main {
+  display: grid;
+  gap: 3px;
+  min-inline-size: 0;
+}
+
+.ro-part-top {
+  display: flex;
+  align-items: safe center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ro-part-top b {
+  font-size: 13px;
+  color: var(--ro-ink);
+}
+
+.ro-part-meta {
+  display: flex;
+  align-items: safe center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--ro-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-part-meta b {
+  color: var(--ro-ink-secondary);
+}
+
+.ro-part-right {
+  display: flex;
+  align-items: safe center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.ro-part-total {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ro-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-return-collapsed {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: var(--ro-radius-sm);
+  background: #f8faf9;
+  border: 1px dashed #d7e2db;
+  font-size: 11.5px;
+  color: var(--ro-muted);
+}
+
+.ro-return-box {
+  background: #f7fafd;
+  border-color: #d6e4f0;
+}
+
+.ro-return-box h3 {
+  color: #245c85;
+}
+
+.ro-history-details {
+  border-block-start: 1px solid var(--ro-border-subtle);
+  padding-block-start: 8px;
+  color: var(--ro-ink-secondary);
+}
+
+.ro-history-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  user-select: none;
+  list-style-position: inside;
+}
+
+.ro-history-list {
+  display: grid;
+  margin-block-start: 6px;
+  max-block-size: 140px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.ro-history-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px;
+  border-block-end: 1px solid var(--ro-border-subtle);
+  font-size: 11.5px;
+  color: var(--ro-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-history-list > div:last-child {
+  border-block-end: 0;
+}
+
+.ro-history-list b {
+  color: var(--ro-ink);
+}
+
+/* Native Modal Dialog — Modern Web Guidance */
+.repair-complete-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 20px 22px;
+  color: var(--ro-ink);
+  border: 1px solid var(--ro-border);
+  border-radius: 14px;
+  box-shadow: 0 20px 35px -8px rgba(19, 61, 48, 0.22);
+}
+
+.repair-complete-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.repair-complete-dialog::backdrop {
+  background: rgba(16, 37, 28, 0.5);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.repair-complete-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.repair-complete-dialog p {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ro-ink-secondary);
+}
+
+.ro-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Compact Feedback & Error Banners inside Workspace */
+.repair-order-page .intake-feedback,
+.repair-order-page .inventory-notice,
+.repair-order-page .inventory-error-panel,
+.repair-order-page .inventory-retry-panel,
+.repair-order-page .repair-readonly-banner {
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  border-radius: 9px;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS
+   ========================================================================== */
+@media (max-width: 1120px) {
+  .ro-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ro-info-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .ro-command-top,
+  .ro-command-bottom {
+    align-items: flex-start;
+  }
+
+  .ro-totals-strip {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+
+  .ro-labor-row-top,
+  .ro-labor-row-bottom {
+    grid-template-columns: 1fr;
+  }
+
+  .ro-stock-row {
+    grid-template-columns: 1fr;
+  }
+
+  .ro-stock-row > label:first-child {
+    grid-column: auto;
+  }
+
+  .ro-history-list > div {
+    flex-direction: column;
+    gap: 2px;
+  }
+}

@@ -15,12 +15,17 @@ export function LaborItemsForm({ detail, disabled, run }: {
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const current = detail.laborItems.find((item) => item.id === editing?.id);
   const stale = editing !== null && editing.version !== detail.orderVersion;
+
   function edit(item: LaborItem) {
     setEditing({ id: item.id, version: detail.orderVersion });
     setDraft({ description: item.description, quantity: formatQuantity(item.quantity), price: String(item.unitPrice), serviceId: '' });
     setErrors({});
   }
-  function reset() { setEditing(null); setDraft(emptyDraft); setErrors({}); }
+  function reset() {
+    setEditing(null);
+    setDraft(emptyDraft);
+    setErrors({});
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -37,58 +42,182 @@ export function LaborItemsForm({ detail, disabled, run }: {
     }
     setErrors(next);
     if (Object.keys(next).length) return;
-    if (await run(() => saveLabor(detail.repairOrderId, { description, quantity, unitPrice },
-      editing?.version ?? detail.orderVersion, editing?.id, draft.serviceId))) reset();
+    if (
+      await run(() =>
+        saveLabor(
+          detail.repairOrderId,
+          { description, quantity, unitPrice },
+          editing?.version ?? detail.orderVersion,
+          editing?.id,
+          draft.serviceId,
+        ),
+      )
+    ) {
+      reset();
+    }
   }
 
-  return <section className="card repair-info">
-    <h2>Công việc thực tế</h2>
-    {detail.laborItems.length === 0 ? <p className="muted">Chưa ghi công việc.</p> : <div className="inventory-overflow"><table>
-      <thead><tr><th>Công việc</th><th>Số công</th><th>Đơn giá</th><th>Thành tiền</th>{!readOnly && <th>Thao tác</th>}</tr></thead>
-      <tbody>{detail.laborItems.map((item) => <tr key={item.id}>
-        <td>{item.description}</td><td>{formatQuantity(item.quantity)} {item.unit}</td><td>{vnd(item.unitPrice)}</td><td>{vnd(item.lineTotal)}</td>
-        {!readOnly && <td><div className="repair-inline-actions">
-          <button className="outline" disabled={disabled || !!editing} onClick={() => edit(item)}>Sửa</button>
-          <button className="outline" disabled={disabled || !!editing} onClick={() => {
-            if (window.confirm(`Bỏ công việc “${item.description}” khỏi phiếu?`)) {
-              void run(() => removeLabor(detail.repairOrderId, item.id, detail.orderVersion));
-            }
-          }}>Bỏ</button>
-        </div></td>}
-      </tr>)}</tbody>
-    </table></div>}
-    {!readOnly && <form className="booking-form repair-edit-form" noValidate onSubmit={(event) => void submit(event)}>
-      <fieldset disabled={disabled}>
-        <legend>{editing ? 'Sửa công việc' : 'Thêm công việc'}</legend>
-        {editing && !current ? <p role="alert">Công việc này không còn trên phiếu.</p> : stale && current &&
-          <div className="intake-feedback" role="status">
-            <p>Phiếu đã thay đổi. Công việc hiện tại là “{current.description}”, {formatQuantity(current.quantity)} {current.unit}, đơn giá {vnd(current.unitPrice)}.</p>
-            <button type="button" className="outline" onClick={() => setEditing({ id: current.id, version: detail.orderVersion })}>Đã đối chiếu công việc</button>
-          </div>}
-        {!editing && detail.requestedServices.length > 0 && <label>Dịch vụ liên quan<select value={draft.serviceId} onChange={(event) => {
-          const service = detail.requestedServices.find((item) => item.id === event.target.value);
-          setDraft((previous) => ({ ...previous, serviceId: event.target.value,
-            description: service?.name ?? previous.description,
-            price: service ? String(service.referencePrice) : previous.price }));
-        }}><option value="">Công việc phát sinh</option>
-          {detail.requestedServices.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-        </select></label>}
-        <label>Mô tả công việc<input value={draft.description} maxLength={200} required aria-invalid={!!errors.description}
-          onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
-          {errors.description && <small className="error" role="alert">{errors.description}</small>}</label>
-        <div className="form-grid">
-          <label>Số công<input inputMode="decimal" value={draft.quantity} maxLength={19} required aria-invalid={!!errors.quantity}
-            onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
-            {errors.quantity && <small className="error" role="alert">{errors.quantity}</small>}</label>
-          <label>Đơn giá / công (đồng)<input inputMode="decimal" value={draft.price} maxLength={16} required aria-invalid={!!errors.price}
-            onChange={(event) => setDraft({ ...draft, price: event.target.value })} />
-            {errors.price && <small className="error" role="alert">{errors.price}</small>}</label>
+  const showServicePicker = !editing && detail.requestedServices.length > 0;
+
+  return (
+    <section className="card ro-work-card" aria-label="Công việc thực tế">
+      <div className="ro-work-head">
+        <div>
+          <h2>Công việc thực tế</h2>
+          <p className="ro-work-sub">{detail.laborItems.length} hạng mục công việc</p>
         </div>
-        <div className="repair-inline-actions">
-          {editing && <button type="button" className="outline" onClick={reset}>Hủy sửa</button>}
-          <button type="submit" disabled={stale || (!!editing && !current)}>{editing ? 'Lưu công việc' : 'Ghi công việc'}</button>
+        <span className="ro-panel-badge">{vnd(detail.totals.laborAmount)}</span>
+      </div>
+
+      {detail.laborItems.length === 0 ? (
+        <p className="ro-empty-inline">Chưa ghi công việc thực hiện trên phiếu này.</p>
+      ) : (
+        <div className="ro-table-wrap" tabIndex={0} role="region" aria-label="Bảng công việc thực tế">
+          <table className="ro-compact-table">
+            <thead>
+              <tr>
+                <th>Công việc</th>
+                <th className="ro-num">Số công</th>
+                <th className="ro-num">Đơn giá</th>
+                <th className="ro-num">Thành tiền</th>
+                {!readOnly && <th className="ro-num">Thao tác</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {detail.laborItems.map((item) => (
+                <tr key={item.id}>
+                  <td><b>{item.description}</b></td>
+                  <td className="ro-num">{formatQuantity(item.quantity)} {item.unit}</td>
+                  <td className="ro-num">{vnd(item.unitPrice)}</td>
+                  <td className="ro-num"><b>{vnd(item.lineTotal)}</b></td>
+                  {!readOnly && (
+                    <td className="ro-num">
+                      <div className="ro-row-actions">
+                        <button type="button" className="ro-btn-ghost" disabled={disabled || !!editing} onClick={() => edit(item)}>
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          className="ro-btn-danger-ghost"
+                          disabled={disabled || !!editing}
+                          onClick={() => {
+                            if (window.confirm(`Bỏ công việc “${item.description}” khỏi phiếu?`)) {
+                              void run(() => removeLabor(detail.repairOrderId, item.id, detail.orderVersion));
+                            }
+                          }}
+                        >
+                          Bỏ
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </fieldset>
-    </form>}
-  </section>;
+      )}
+
+      {!readOnly && (
+        <form className="ro-inline-box" noValidate onSubmit={(event) => void submit(event)}>
+          <fieldset disabled={disabled}>
+            <legend>{editing ? 'Sửa công việc' : 'Thêm công việc'}</legend>
+            {editing && !current ? (
+              <p className="error" role="alert">Công việc này không còn trên phiếu.</p>
+            ) : (
+              stale && current && (
+                <div className="intake-feedback" role="status">
+                  <p>
+                    Phiếu đã thay đổi. Công việc hiện tại là “{current.description}”, {formatQuantity(current.quantity)} {current.unit}, đơn giá {vnd(current.unitPrice)}.
+                  </p>
+                  <button
+                    type="button"
+                    className="ro-btn-secondary"
+                    onClick={() => setEditing({ id: current.id, version: detail.orderVersion })}
+                  >
+                    Đã đối chiếu công việc
+                  </button>
+                </div>
+              )
+            )}
+
+            <div className={`ro-labor-row-top ${showServicePicker ? '' : 'single'}`}>
+              {showServicePicker && (
+                <label>
+                  Dịch vụ liên quan
+                  <select
+                    value={draft.serviceId}
+                    onChange={(event) => {
+                      const service = detail.requestedServices.find((item) => item.id === event.target.value);
+                      setDraft((previous) => ({
+                        ...previous,
+                        serviceId: event.target.value,
+                        description: service?.name ?? previous.description,
+                        price: service ? String(service.referencePrice) : previous.price,
+                      }));
+                    }}
+                  >
+                    <option value="">Công việc phát sinh</option>
+                    {detail.requestedServices.map((item) => (
+                      <option value={item.id} key={item.id}>{item.name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Mô tả công việc
+                <input
+                  value={draft.description}
+                  maxLength={200}
+                  required
+                  placeholder="Ví dụ: Vệ sinh kim phun, kiểm tra phanh…"
+                  aria-invalid={!!errors.description}
+                  onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+                />
+                {errors.description && <small className="error" role="alert">{errors.description}</small>}
+              </label>
+            </div>
+
+            <div className="ro-labor-row-bottom">
+              <label>
+                Số công
+                <input
+                  inputMode="decimal"
+                  value={draft.quantity}
+                  maxLength={19}
+                  required
+                  aria-invalid={!!errors.quantity}
+                  onChange={(event) => setDraft({ ...draft, quantity: event.target.value })}
+                />
+                {errors.quantity && <small className="error" role="alert">{errors.quantity}</small>}
+              </label>
+              <label>
+                Đơn giá / công (đồng)
+                <input
+                  inputMode="decimal"
+                  value={draft.price}
+                  maxLength={16}
+                  required
+                  placeholder="Ví dụ: 50000"
+                  aria-invalid={!!errors.price}
+                  onChange={(event) => setDraft({ ...draft, price: event.target.value })}
+                />
+                {errors.price && <small className="error" role="alert">{errors.price}</small>}
+              </label>
+              <div className="ro-submit-group">
+                {editing && (
+                  <button type="button" className="ro-btn-secondary" onClick={reset}>
+                    Hủy sửa
+                  </button>
+                )}
+                <button type="submit" className="ro-btn-primary" disabled={stale || (!!editing && !current)}>
+                  {editing ? 'Lưu công việc' : 'Ghi công việc'}
+                </button>
+              </div>
+            </div>
+          </fieldset>
+        </form>
+      )}
+    </section>
+  );
 }
