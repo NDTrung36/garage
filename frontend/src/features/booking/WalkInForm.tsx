@@ -137,48 +137,67 @@ export function WalkInForm({ userId, onNavigate }: Props) {
 
   const expired = attempt !== null && now >= attempt.startedAt + retryWindowMs;
   const wait = Math.ceil(Math.max(0, (attempt?.retryAt ?? 0) - now) / 1000);
-  return <div className="intake-page">
+  const selectedTotal = services
+    .filter((service) => selected.includes(service.id))
+    .reduce((sum, service) => sum + service.price, 0);
+
+  return <div className="intake-page walkin-page">
     <section className="intake-heading">
-      <div><h1>Tiếp nhận khách tại gara</h1><p className="muted">Nhập thông tin khách, xe và dịch vụ cần thực hiện.</p></div>
-      <button className="outline" onClick={() => onNavigate('/staff/bookings')}>Xem lịch tiếp nhận</button>
+      <div>
+        <p className="eyebrow">TIẾP NHẬN &amp; SỬA CHỮA</p>
+        <h1>Tiếp nhận khách tại gara</h1>
+        <p className="muted">Nhập thông tin khách, xe và dịch vụ để mở phiếu sửa chữa ngay.</p>
+      </div>
+      <button type="button" className="outline" onClick={() => onNavigate('/staff/bookings')}>Xem lịch tiếp nhận</button>
     </section>
-    <form className="card intake-card booking-form" onSubmit={submit} noValidate aria-busy={busy}>
+    <form className="card intake-card booking-form walkin-form" onSubmit={submit} noValidate aria-busy={busy}>
       <fieldset className="intake-edit" disabled={pending || busy}>
         <legend>Khách hàng và xe</legend>
-        <div className="form-grid">
-          <label htmlFor="walkin-fullname">Họ và tên<input id="walkin-fullname" name="fullName" value={contact.fullName} maxLength={100} required autoComplete="name" aria-invalid={Boolean(fields['contact.fullName'])}
+        <div className="form-grid walkin-customer-grid">
+          <label htmlFor="walkin-fullname">Họ và tên<input id="walkin-fullname" name="fullName" value={contact.fullName} maxLength={100} required autoComplete="name" placeholder="Nguyễn Văn A" aria-invalid={Boolean(fields['contact.fullName'])}
             onChange={(event) => setContact({ ...contact, fullName: event.target.value })} /><IntakeFieldError message={fields['contact.fullName']} /></label>
-          <label htmlFor="walkin-phone">Số điện thoại<input id="walkin-phone" name="phone" type="tel" value={contact.phone} maxLength={40} required autoComplete="tel" aria-invalid={Boolean(fields['contact.phone'])}
+          <label htmlFor="walkin-phone">Số điện thoại<input id="walkin-phone" name="phone" type="tel" value={contact.phone} maxLength={40} required autoComplete="tel" placeholder="0912 345 678" aria-invalid={Boolean(fields['contact.phone'])}
             onChange={(event) => setContact({ ...contact, phone: event.target.value })} /><IntakeFieldError message={fields['contact.phone']} /></label>
           <label htmlFor="walkin-vehicletype">Loại xe<select id="walkin-vehicletype" name="vehicleType" value={vehicle.type} aria-invalid={Boolean(fields['vehicle.type'])} onChange={(event) => {
             setServiceLoading(true);
             setServices([]);
             setVehicle({ ...vehicle, type: event.target.value as VehicleType });
           }}><option value="CAR">Ô tô</option><option value="MOTORBIKE">Xe máy</option></select><IntakeFieldError message={fields['vehicle.type']} /></label>
-          <label htmlFor="walkin-platenumber">Biển số<input id="walkin-platenumber" name="plateNumber" value={vehicle.plateNumber} maxLength={20} required aria-invalid={Boolean(fields['vehicle.plateNumber'])}
+          <label htmlFor="walkin-platenumber">Biển số<input id="walkin-platenumber" name="plateNumber" value={vehicle.plateNumber} maxLength={20} required placeholder="30A-123.45" aria-invalid={Boolean(fields['vehicle.plateNumber'])}
             onChange={(event) => setVehicle({ ...vehicle, plateNumber: event.target.value })} /><IntakeFieldError message={fields['vehicle.plateNumber']} /></label>
-          <label htmlFor="walkin-brand">Hãng xe<input id="walkin-brand" name="brand" value={vehicle.brand} maxLength={100} aria-invalid={Boolean(fields['vehicle.brand'])}
+          <label htmlFor="walkin-brand">Hãng xe<input id="walkin-brand" name="brand" value={vehicle.brand} maxLength={100} placeholder="Honda, Toyota…" aria-invalid={Boolean(fields['vehicle.brand'])}
             onChange={(event) => setVehicle({ ...vehicle, brand: event.target.value })} /><IntakeFieldError message={fields['vehicle.brand']} /></label>
-          <label htmlFor="walkin-model">Mẫu xe<input id="walkin-model" name="model" value={vehicle.model} maxLength={100} aria-invalid={Boolean(fields['vehicle.model'])}
+          <label htmlFor="walkin-model">Mẫu xe<input id="walkin-model" name="model" value={vehicle.model} maxLength={100} placeholder="Wave, Vios…" aria-invalid={Boolean(fields['vehicle.model'])}
             onChange={(event) => setVehicle({ ...vehicle, model: event.target.value })} /><IntakeFieldError message={fields['vehicle.model']} /></label>
         </div>
-        <h2>Dịch vụ yêu cầu</h2>
+
+        <div className="walkin-section-head">
+          <h2>Dịch vụ yêu cầu</h2>
+          {selected.length > 0 && (
+            <span className="walkin-selection-badge">
+              Đã chọn <b>{selected.length}</b> dịch vụ · tạm tính <b>{currency.format(selectedTotal)}</b>
+            </span>
+          )}
+        </div>
         {serviceLoading ? <p role="status" className="muted">Đang tải dịch vụ…</p>
           : serviceError ? <div className="intake-feedback" role="alert">{serviceError} <button type="button" className="outline" onClick={() => setReload((value) => value + 1)}>Tải lại dịch vụ</button></div>
           : !services.length ? <p className="muted">Chưa có dịch vụ cho loại xe này.</p>
-          : <div className="service-options">{services.map((service) => (
-            <label key={service.id} className="choice-card">
+          : <div className="service-options walkin-service-options">{services.map((service) => (
+            <label key={service.id} className={`choice-card${selected.includes(service.id) ? ' selected' : ''}`}>
               <input type="checkbox" checked={selected.includes(service.id)} onChange={(event) => {
                 const checked = event.target.checked;
                 setSelected((previous) => checked ? [...previous, service.id] : previous.filter((id) => id !== service.id));
               }} />
-              <span>{service.name}<small>{currency.format(service.price)}</small></span>
+              <span><b>{service.name}</b><small>{currency.format(service.price)} · giá tham khảo</small></span>
             </label>
           ))}</div>}
         <IntakeFieldError message={fields.serviceIds} />
-        <label htmlFor="walkin-note">Yêu cầu của khách<textarea id="walkin-note" name="note" value={note} maxLength={1000} rows={2} aria-invalid={Boolean(fields.note)}
+
+        <div className="walkin-section-head">
+          <h2>Thông tin tiếp nhận</h2>
+        </div>
+        <label htmlFor="walkin-note">Yêu cầu của khách<textarea id="walkin-note" name="note" value={note} maxLength={1000} rows={2} placeholder="Mô tả yêu cầu hoặc triệu chứng xe khi khách mang đến…" aria-invalid={Boolean(fields.note)}
           onChange={(event) => setNote(event.target.value)} /><IntakeFieldError message={fields.note} /></label>
-        <h2>Thông tin tiếp nhận</h2>
         <IntakeFields draft={details} onChange={setDetails} errors={fields} />
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
@@ -192,9 +211,16 @@ export function WalkInForm({ userId, onNavigate }: Props) {
           {wait > 0 ? `Thử lại sau ${wait} giây` : 'Gửi lại yêu cầu đã lưu'}
         </button>}
       </div>}
-      {(!attempt || busy) && <div className="intake-actions"><button type="submit" disabled={busy || serviceLoading || Boolean(serviceError) || !services.length}>
-        {busy ? 'Đang tiếp nhận…' : 'Tiếp nhận và mở phiếu'}
-      </button></div>}
+      {(!attempt || busy) && <div className="intake-actions walkin-footer-actions">
+        <span className="muted">
+          {selected.length > 0
+            ? `Tạm tính ${selected.length} dịch vụ: ${currency.format(selectedTotal)} (xác nhận lại trên phiếu sửa)`
+            : 'Chọn ít nhất 1 dịch vụ để mở phiếu sửa chữa.'}
+        </span>
+        <button type="submit" disabled={busy || serviceLoading || Boolean(serviceError) || !services.length}>
+          {busy ? 'Đang tiếp nhận…' : 'Tiếp nhận và mở phiếu'}
+        </button>
+      </div>}
     </form>
   </div>;
 }
