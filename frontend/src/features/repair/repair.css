@@ -1300,4 +1300,14 @@
     flex-direction: column;
     gap: 2px;
   }
+
+  .ro-btn-ghost,
+  .ro-btn-danger-ghost,
+  .ro-btn-secondary,
+  .ro-btn-primary,
+  .ro-back-btn,
+  .ro-segmented button {
+    min-block-size: max(36px, var(--target-size, 24px));
+    min-inline-size: max(36px, var(--target-size, 24px));
+  }
 }
