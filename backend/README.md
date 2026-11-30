@@ -47,10 +47,11 @@ mvn spring-boot:run
 
 Tài khoản chạy migration cần quyền tạo/sửa schema. Khi deploy thực tế nên tách tài khoản migration và tài khoản ứng dụng; tài khoản ứng dụng không cần quyền quản trị server.
 
-Sau khi Flyway tạo bảng, nếu danh mục local còn trống, chạy [seed-local-services.sql](scripts/seed-local-services.sql) trên chính database local mà backend đang kết nối. Script thêm một dịch vụ mẫu cho mỗi loại xe và giữ nguyên danh mục đã có. Ví dụ chạy từ thư mục `backend` với `sqlcmd` dùng Windows Authentication:
+Sau khi Flyway tạo bảng, nếu danh mục local còn trống, chạy [seed-local-services.sql](scripts/seed-local-services.sql) và [seed-local-parts.sql](scripts/seed-local-parts.sql) trên chính database local mà backend đang kết nối. Hai script thêm bộ dịch vụ và phụ tùng tham khảo theo mã, giữ nguyên danh mục đã có; khi đã có tài khoản `ADMIN` đang hoạt động, `seed-local-parts.sql` tự động ghi tồn đầu kỳ qua `stock_movements` (`RECEIPT`). Ví dụ chạy từ thư mục `backend` với `sqlcmd` dùng Windows Authentication:
 
 ```powershell
 sqlcmd -S localhost,1433 -d garage -E -C -b -f 65001 -i scripts/seed-local-services.sql
+sqlcmd -S localhost,1433 -d garage -E -C -b -f 65001 -i scripts/seed-local-parts.sql
 ```
 
 Môi trường thật cần Admin tạo dịch vụ và giá tham khảo thực tế qua `POST /api/admin/services`. Đặt lịch luôn yêu cầu ít nhất một dịch vụ đang hoạt động, phù hợp loại xe.
