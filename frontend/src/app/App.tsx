@@ -27,6 +27,7 @@ export function App() {
   const [path, setPath] = useState(location.pathname);
   const [navOpen, setNavOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const skipNextAuthCheckRef = useRef(false);
 
   useEffect(() => {
     if (!navOpen) return;
@@ -43,6 +44,13 @@ export function App() {
   useEffect(() => {
     setLoadError('');
     if (isPublicPath(path)) {
+      skipNextAuthCheckRef.current = false;
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+    if (skipNextAuthCheckRef.current) {
+      skipNextAuthCheckRef.current = false;
       setUser(null);
       setLoading(false);
       return;
@@ -114,7 +122,10 @@ export function App() {
     await getCsrf();
     await api('/auth/logout', { method: 'POST' });
     setUser(null);
-    navigate('/staff');
+    if (path !== '/staff') {
+      skipNextAuthCheckRef.current = true;
+      navigate('/staff');
+    }
   }
 
   function navigate(next: string) {

@@ -12,11 +12,20 @@ const booking = {
 async function setup(page: Page) {
   let actor = '41';
   let status = 'CONFIRMED';
+  let authenticated = true;
   const user = () => ({ id: actor, role: 'STAFF', username: 'staff', displayName: 'Nhân viên' });
-  await page.route('**/api/auth/me', route => route.fulfill({ json: user() }));
+  await page.route('**/api/auth/me', route => (
+    authenticated ? route.fulfill({ json: user() }) : route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } })
+  ));
   await page.route('**/api/auth/csrf', route => route.fulfill({ json: { token: 'test', headerName: 'X-CSRF-TOKEN' } }));
-  await page.route('**/api/auth/logout', route => route.fulfill({ status: 204 }));
-  await page.route('**/api/auth/login', route => route.fulfill({ json: user() }));
+  await page.route('**/api/auth/logout', route => {
+    authenticated = false;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/auth/login', route => {
+    authenticated = true;
+    return route.fulfill({ json: user() });
+  });
   await page.route('**/api/staff/bookings?*', route => {
     const requested = new URL(route.request().url()).searchParams.get('status');
     const items = !requested || requested === status ? [{ ...booking, status }] : [];

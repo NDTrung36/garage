@@ -1,4 +1,12 @@
 -- Run once after Flyway on the disposable browser test database.
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
+
 IF DB_NAME() NOT LIKE 'garage[_]migration[_]test[_]%' AND DB_NAME() <> 'garage_migration_test'
     THROW 50000, 'Expected a dedicated Garage test database.', 1;
 
