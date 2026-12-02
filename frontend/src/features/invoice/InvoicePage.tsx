@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GarageUser } from '../../api/client';
+import { ApiError, type GarageUser } from '../../api/client';
 import { formatGarageTime } from '../booking/bookingApi';
 import { formatQuantity } from '../inventory/types';
-import { getInvoice } from './api';
+import { downloadInvoicePdf, getInvoice } from './api';
 import type { InvoiceDetail, InvoicePaymentMethod } from './types';
 import { useInvoicePayment } from './useInvoicePayment';
 import './invoice.css';
@@ -14,6 +14,8 @@ export function InvoicePage({ id, user, onNavigate }: { id: string; user: Garage
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState('');
   const [method, setMethod] = useState<InvoicePaymentMethod | ''>('');
   const [confirmed, setConfirmed] = useState(false);
   const [reason, setReason] = useState('');
@@ -28,6 +30,7 @@ export function InvoicePage({ id, user, onNavigate }: { id: string; user: Garage
     activeRead.current = controller;
     setLoading(true);
     setError('');
+    setPrintError('');
     try {
       const fresh = await getInvoice(id, controller.signal);
       if (!controller.signal.aborted) setInvoice(fresh);
@@ -52,6 +55,24 @@ export function InvoicePage({ id, user, onNavigate }: { id: string; user: Garage
   const payment = useInvoicePayment(user.id, id, canReset, refresh);
   const canWrite = !loading && !error && invoice !== null && !payment.pending;
   const reloadInvoice = () => { void refresh().catch(() => {}); };
+  const exportPdf = async () => {
+    if (!invoice || invoice.paymentStatus !== 'PAID' || printing || payment.busy) return;
+    setPrinting(true);
+    setPrintError('');
+    try {
+      await downloadInvoicePdf(invoice.id, invoice.code);
+    } catch (cause) {
+      if (!mounted.current) return;
+      if (cause instanceof ApiError && cause.code === 'INVOICE_NOT_PAID') {
+        setPrintError('Hóa đơn chưa ở trạng thái đã thanh toán. Đang tải lại trạng thái mới…');
+        void refresh().catch(() => {});
+      } else {
+        setPrintError(cause instanceof Error ? cause.message : 'Không xuất được file PDF hóa đơn.');
+      }
+    } finally {
+      if (mounted.current) setPrinting(false);
+    }
+  };
   const submitPaid = () => {
     if (!invoice || !canWrite || payment.busy || !confirmed) return;
     const selected = invoice.totalAmount === 0 ? 'NO_CHARGE' : method;
@@ -73,8 +94,16 @@ export function InvoicePage({ id, user, onNavigate }: { id: string; user: Garage
     {!loading && !error && invoice && <>
       <div className="invoice-detail-heading">
         <div><p className="eyebrow">HÓA ĐƠN · PHIẾU #{invoice.repairOrderId}</p><h1>{invoice.code}</h1><span className={`invoice-badge ${invoice.paymentStatus.toLowerCase()}`}>{invoice.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'}</span></div>
-        <button className="outline" disabled={payment.busy} onClick={reloadInvoice}>Tải lại hóa đơn</button>
+        <div className="invoice-detail-actions">
+          {invoice.paymentStatus === 'PAID' && (
+            <button type="button" disabled={printing || payment.busy} onClick={() => void exportPdf()}>
+              {printing ? 'Đang xuất PDF…' : 'In hóa đơn (PDF)'}
+            </button>
+          )}
+          <button type="button" className="outline" disabled={payment.busy || printing} onClick={reloadInvoice}>Tải lại hóa đơn</button>
+        </div>
       </div>
+      {printError && <div className="invoice-error" role="alert"><span>{printError}</span></div>}
       <div className="invoice-detail-grid">
         <div className="invoice-detail-main">
           <section className="card invoice-facts">
