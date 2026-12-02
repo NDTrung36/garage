@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.garage.billing.application.InvoiceLineReader;
 import vn.garage.billing.application.InvoicePaymentCommands;
+import vn.garage.billing.application.InvoicePdfExport;
 import vn.garage.billing.application.InvoiceQuery;
 import vn.garage.billing.domain.InvoicePayment;
 import vn.garage.identity.infrastructure.GaragePrincipal;
@@ -25,14 +26,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class InvoiceApiTest {
     private static final String STAFF = "/api/staff/invoices";
     private static final String PAY = STAFF + "/7/mark-paid";
+    private static final String PDF = STAFF + "/7/pdf";
     private static final String RESET = "/api/admin/invoices/7/reset-payment";
     private static final String PAY_BODY = "{\"expectedVersion\":0,\"paymentMethod\":\"CASH\"}";
     private static final OffsetDateTime AT = OffsetDateTime.parse("2026-11-19T08:00:00Z");
     private final InvoiceQuery query = mock(InvoiceQuery.class);
     private final InvoicePaymentCommands commands = mock(InvoicePaymentCommands.class);
+    private final InvoicePdfExport pdfExport = mock(InvoicePdfExport.class);
     private final InvoiceRequests requests = new InvoiceRequests(new ObjectMapper());
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-            new StaffInvoicesController(query, commands, requests),
+            new StaffInvoicesController(query, commands, pdfExport, requests),
             new AdminInvoicePaymentsController(commands, requests))
             .setControllerAdvice(new BillingErrors()).build();
 
@@ -71,7 +74,30 @@ class InvoiceApiTest {
     void invalidInvoiceIdsNeverReachUseCases(String id) throws Exception {
         mvc.perform(get(STAFF + "/" + id)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-        verifyNoInteractions(query, commands);
+        mvc.perform(get(STAFF + "/" + id + "/pdf")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        verifyNoInteractions(query, commands, pdfExport);
+    }
+
+    @Test void exportsPaidInvoicePdfWithDownloadHeadersAndMapsErrors() throws Exception {
+        byte[] bytes = "%PDF-1.4".getBytes();
+        when(pdfExport.exportPaidPdf(7)).thenReturn(new InvoicePdfExport.ExportedPdf("hoa-don-INV-123456789ABC.pdf", bytes));
+        mvc.perform(get(PDF)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"hoa-don-INV-123456789ABC.pdf\""))
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(content().bytes(bytes));
+
+        when(pdfExport.exportPaidPdf(7)).thenThrow(
+                new InvoicePaymentCommands.NotPaid(),
+                new InvoiceQuery.InvoiceNotFound(),
+                new InvoiceLineReader.InconsistentInvoiceData());
+        mvc.perform(get(PDF)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVOICE_NOT_PAID"));
+        mvc.perform(get(PDF)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INVOICE_NOT_FOUND"));
+        mvc.perform(get(PDF)).andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INVOICE_DATA_INCONSISTENT"));
     }
 
     @ParameterizedTest
