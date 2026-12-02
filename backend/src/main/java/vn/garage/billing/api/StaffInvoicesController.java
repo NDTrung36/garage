@@ -1,11 +1,14 @@
 package vn.garage.billing.api;
 
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import vn.garage.billing.application.InvoicePaymentCommands;
+import vn.garage.billing.application.InvoicePdfExport;
 import vn.garage.billing.application.InvoiceQuery;
 import vn.garage.identity.infrastructure.GaragePrincipal;
 import vn.garage.support.idempotency.IdempotencyExecutor;
@@ -15,11 +18,14 @@ import vn.garage.support.idempotency.IdempotencyExecutor;
 public class StaffInvoicesController {
     private final InvoiceQuery query;
     private final InvoicePaymentCommands commands;
+    private final InvoicePdfExport pdfExport;
     private final InvoiceRequests requests;
 
-    StaffInvoicesController(InvoiceQuery query, InvoicePaymentCommands commands, InvoiceRequests requests) {
+    StaffInvoicesController(InvoiceQuery query, InvoicePaymentCommands commands,
+            InvoicePdfExport pdfExport, InvoiceRequests requests) {
         this.query = query;
         this.commands = commands;
+        this.pdfExport = pdfExport;
         this.requests = requests;
     }
 
@@ -32,6 +38,19 @@ public class StaffInvoicesController {
     @GetMapping("/{id}")
     public ResponseEntity<InvoiceQuery.Detail> detail(@PathVariable String id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(query.detail(InvoiceRequests.id(id)));
+    }
+
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> exportPdf(@PathVariable String id) {
+        var pdf = pdfExport.exportPaidPdf(InvoiceRequests.id(id));
+        var disposition = ContentDisposition.attachment()
+                .filename(pdf.filename())
+                .build();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(pdf.content());
     }
 
     @PostMapping(path = "/{id}/mark-paid", consumes = MediaType.APPLICATION_JSON_VALUE)
