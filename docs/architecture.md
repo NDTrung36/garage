@@ -230,7 +230,7 @@ Chỉ public services/slots/bookings/lookups và cơ chế lấy CSRF/login cầ
 | Công việc | `POST /staff/repair-orders/{id}/labor-items`, `PATCH/DELETE /staff/repair-orders/{id}/labor-items/{itemId}` |
 | Phụ tùng trên phiếu | `POST /staff/repair-orders/{id}/part-issues` nhận partId/quantity; `/part-returns` nhận originalIssueId/quantity; `PATCH /staff/repair-orders/{id}/part-items/{itemId}/price` nhận unitPrice/reason trước hoàn tất |
 | Kho cho nhân viên | `GET /staff/parts`, `GET /staff/stock-movements` |
-| Hóa đơn | `GET /staff/invoices`, `GET /staff/invoices/{id}`, `POST /staff/invoices/{id}/mark-paid` |
+| Hóa đơn | `GET /staff/invoices`, `GET /staff/invoices/{id}`, `GET /staff/invoices/{id}/pdf`, `POST /staff/invoices/{id}/mark-paid` |
 | Tài khoản | `GET/POST /admin/users`, `PATCH /admin/users/{id}` cho role, tên, trạng thái và reset mật khẩu |
 | Danh mục | `GET/POST /admin/services`, `PATCH /admin/services/{id}`; `GET/POST /admin/parts`, `PATCH /admin/parts/{id}` |
 | Nhập/điều chỉnh kho | `POST /admin/stock-receipts`, `POST /admin/stock-adjustments` |
@@ -262,6 +262,7 @@ Hóa đơn nội bộ đã triển khai với hợp đồng sau. Hai GET và hai
 |---|---|
 | `GET /staff/invoices` | Staff/Admin. Query `paymentStatus=UNPAID\|PAID` tùy chọn, `page` từ 0, `size` mặc định 20 và tối đa 100. Sắp `issuedAt DESC, id DESC`. Trả `items,page,size,totalElements,totalPages`, mỗi item có `id,code,repairOrderId,issuedAt,totalAmount,paymentStatus`. |
 | `GET /staff/invoices/{id}` | Staff/Admin. Thêm `version,paidAmount,paymentMethod,paidBy,paidByDisplayName,paidAt,items`. Dòng gồm `id,type,description,unit,quantity,unitPrice,lineTotal`. LABOR hợp lệ trước PART số lượng dương, trong mỗi nhóm theo ID. |
+| `GET /staff/invoices/{id}/pdf` | Staff/Admin. Chỉ áp dụng cho hóa đơn `PAID` (hóa đơn `UNPAID` trả `409 INVOICE_NOT_PAID`). Trả file `application/pdf` (`Content-Disposition: attachment; filename="hoa-don-{code}.pdf"`, `Cache-Control: no-store`) gồm thông tin khách/xe đã chốt, danh sách hạng mục và thông tin thanh toán, không lộ ghi chú nội bộ. |
 | `POST /staff/invoices/{id}/mark-paid` | Staff/Admin. Nhận `expectedVersion,paymentMethod`. Tổng dương dùng `CASH` hoặc `BANK_TRANSFER`, tổng 0 dùng `NO_CHARGE`. |
 | `POST /admin/invoices/{id}/reset-payment` | Admin. Nhận `expectedVersion,reason`. Chuyển `PAID` về `UNPAID` và đặt các trường paid về null. |
 
