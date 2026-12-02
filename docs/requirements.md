@@ -150,7 +150,7 @@ Hóa đơn trong MVP là chứng từ nội bộ, không phải hóa đơn đi�
 - Tổng tiền bằng 0 được đánh dấu `PAID` với phương thức `NO_CHARGE` và số tiền thu bằng 0.
 - Không tạo giao dịch ngân hàng hoặc tự xác minh chuyển khoản; nhân viên xác nhận thủ công.
 - Admin được sửa ghi nhận từ `PAID` về `UNPAID`, với lý do dài 1–500 ký tự sau khi bỏ khoảng trắng đầu/cuối. Thao tác xóa thông tin thu hiện tại khỏi hóa đơn. Cả thu đủ và sửa ghi nhận đều lưu audit trước/sau cùng người thực hiện. Thao tác sửa chỉ cập nhật hồ sơ nội bộ.
-- Mục Hóa đơn của Staff/Admin có lọc trạng thái và phân trang. Chi tiết hiển thị các dòng đã chốt, tổng tiền và thông tin thu. Phiếu hoàn tất và hóa đơn có liên kết qua lại. UI yêu cầu xác nhận số tiền và phương thức, với nút xác nhận miễn phí riêng cho tổng 0. Chỉ Admin thấy biểu mẫu sửa ghi nhận khi hóa đơn đã thanh toán.
+- Mục Hóa đơn của Staff/Admin có lọc trạng thái và phân trang. Chi tiết hiển thị các dòng đã chốt, tổng tiền và thông tin thu. Phiếu hoàn tất và hóa đơn có liên kết qua lại. UI yêu cầu xác nhận số tiền và phương thức, với nút xác nhận miễn phí riêng cho tổng 0. Chỉ Admin thấy biểu mẫu sửa ghi nhận khi hóa đơn đã thanh toán. Staff/Admin có thể xuất file PDF chứng từ thanh toán nội bộ cho hóa đơn ở trạng thái `PAID` tại màn hình chi tiết hóa đơn; hóa đơn `UNPAID` không được phép in.
 - Hợp đồng bàn giao tra cứu công khai chỉ bổ sung `totalAmount` và `paymentStatus` khi booking có hóa đơn. Guest Booking tích hợp hai trường này qua projection chỉ đọc.
 - Chưa có đặt cọc, trả nhiều lần, giảm giá, thuế tách riêng hay hoàn tiền.
 
